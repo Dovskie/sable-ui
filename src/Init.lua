@@ -5,6 +5,8 @@ local Util = Sable.Util
 local Theme = Sable.Theme
 local Icons = Sable.Icons
 local ErrorLog = Sable.ErrorLog
+-- Keep the class table: `Sable.Window` below is replaced by the public constructor function.
+local Window = Sable.Window
 
 Sable.Version = "1.0.0"
 Sable.Windows = Sable.Windows or {}
@@ -12,11 +14,11 @@ Sable.NotifyOnError = true
 Sable.Unloaded = false
 
 function Sable:Window(cfg)
-	return Sable.Window.new(cfg or {})
+	return Window.new(cfg or {})
 end
 
 function Sable:CreateWindow(cfg)
-	return Sable.Window.new(cfg or {})
+	return Window.new(cfg or {})
 end
 
 function Sable:AddIcon(name, assetId)

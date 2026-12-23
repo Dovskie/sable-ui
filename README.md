@@ -1,0 +1,288 @@
+# SABLE — Roblox UI library (Luau)
+
+Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.0.0.
+
+- Design spec: `design/README.md` · mockup: `design/sable-mockup.html`
+- Feature research / roadmap: `design/FEATURE-RESEARCH.md`
+- Single-file bundle: `dist/Sable.lua` (28 source modules, ~254 KB)
+- Runnable demo: `examples/Showcase.lua`
+
+## Quick start
+
+Host `dist/Sable.lua` (raw URL) and load it:
+
+```lua
+local Sable = loadstring(game:HttpGet("https://raw.githubusercontent.com/your-name/sable/main/dist/Sable.lua"))()
+
+local win = Sable:Window({
+    Title = "My Script",
+    Subtitle = game:GetService("Players").LocalPlayer.DisplayName,
+    Version = "v" .. Sable.Version,
+    Size = UDim2.fromOffset(720, 480),
+    Accent = "Signal",              -- Signal | Mint | Iris | Rose | Ice | Mono
+    Skin = "Dark",                  -- Dark | Light
+    Density = "Comfortable",        -- Comfortable (46px rows) | Compact (38px)
+    Scale = 1,                      -- 0.75 – 1.25
+    Acrylic = false,                -- optional Lighting BlurEffect when supported
+    ToggleKey = Enum.KeyCode.RightControl,
+    Config = {
+        Folder = "Sable",
+        AutoLoad = "main",          -- profile name, or false to disable autoload
+        QuickProfiles = { "main", "alt" },
+    },
+})
+
+local main = win:Tab({ Title = "Main", Icon = "layout-dashboard" })
+local farm = main:Section("Auto farm")
+farm:Toggle({ Title = "Kill Aura", Desc = "Hit mobs in radius", Flag = "KillAura", Default = true, Keybind = "F5" })
+farm:Slider({ Title = "Radius", Min = 1, Max = 100, Default = 28, Suffix = " studs", Flag = "Radius" })
+farm:Dropdown({ Title = "Weapon", Options = { "Dark Blade", "Saber", "Fist" }, Flag = "Weapon" })
+farm:Button({ Title = "Teleport", Style = "primary", Icon = "zap", Callback = function() end })
+```
+
+Or, from an executor workspace with `readfile`: `loadstring(readfile("dist/Sable.lua"))()`.
+
+Every element with a `Flag` is indexed by the command palette and auto-saved/loaded by the config store.
+
+## Window options and methods
+
+`Sable:Window(cfg)` / `Sable:CreateWindow(cfg)`
+
+| Option | Type | Notes |
+|---|---|---|
+| `Title`, `Subtitle`, `Version` | string | Header text; `Version` chip auto-hides on narrow windows |
+| `Size` | `UDim2` | Initial window size (clamped 480×320 … max) |
+| `Width`, `Height` | number | Alternative to `Size` |
+| `Accent`, `Skin`, `Density`, `Scale` | string / number | First-run theme values (persisted afterwards) |
+| `Acrylic` | boolean | Enables the pre-created `BlurEffect` when supported |
+| `ToggleKey` | `Enum.KeyCode` \| string | Key that shows/hides the window |
+| `Config.Folder` | string | Base folder name (default `"Sable"`) |
+| `Config.AutoLoad` | string \| `false` | Profile to load on start, or `false` |
+| `Config.QuickProfiles` | string[] | Footer legend entries (default `{ "main", "alt" }`) |
+
+| Method | Purpose |
+|---|---|
+| `win:Tab({ Title, Icon, Badge })` | Create a tab (sidebar entry + scrolling content) |
+| `win:SelectTab(tabOrIndex, silent)` | Switch tabs |
+| `win:Set(flag, value)` / `win:Get(flag)` / `win:GetElement(flag)` | Read/write a flagged control |
+| `win:OnFlagChanged(flag, fn)` | `fn(value)` on every change of that flag; returns disconnect |
+| `win:RefreshDeps()` | Re-evaluate `DependsOn` / `Visible` / `Locked` rules |
+| `win:JumpToElement(el, highlight)` | Switch tab, scroll to the row, flash highlight |
+| `win:SaveNow()` | Save active profile immediately (Ctrl+S) |
+| `win:SwitchProfile(name)` | Save pending changes, load or create `name` |
+| `win:Configs()` | The `Config` manager (see below) |
+| `win:OpenPalette()` / `:ClosePalette()` / `:TogglePalette()` | Command palette (Ctrl+K) |
+| `win:Notify(opts)` | Push a toast (see below) |
+| `win:Dialog(opts)` / `win:Confirm(opts)` | Modal dialog with optional input |
+| `win:AddCommand({ Title, Category, Icon, Keywords, Run })` | Add an action to the palette; `Run(win)` |
+| `win:Bind("Ctrl+Shift+R", fn)` | Extra key combo; returns `{ Disconnect }` |
+| `win:SetAccent/NextAccent`, `:SetSkin/:ToggleSkin`, `:SetDensity`, `:SetScale` | Theme controls |
+| `win:SetAcrylic(bool)`, `:SetToggleKey(key)`, `:SetAutoload(bool)` | Behaviour controls |
+| `win:Minimize()`, `:Restore()`, `:Toggle()`, `:Close()`, `:Destroy()` | Window lifecycle |
+
+Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Esc` closes the topmost layer (dialog → palette → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
+
+`Sable` entry points: `Sable.Version`, `Sable:AddIcon(name, assetId)`, `Sable:GetWindows()`, `Sable:Unload()`, `Sable.NotifyOnError`.
+
+## Elements
+
+Create via section constructors: `section:Toggle(cfg)`, `:Slider(cfg)`, `:Dropdown(cfg)`, `:Input(cfg)`, `:Keybind(cfg)`, `:Colorpicker(cfg)`, `:Button(cfg)`, `:Paragraph(cfg)`, `:Divider(cfg)`, `:Tag(cfg)`, or generically `section:AddElement("Toggle", cfg)`. `section:Toggle()` with no argument collapses/expands the section.
+
+Common to every element:
+
+| Field | Meaning |
+|---|---|
+| `Title`, `Desc` | Row label and optional second line |
+| `Flag` | Enables config save/load, `win:Set/Get`, flag listeners and the palette |
+| `Default` | Initial value (silent, no callback) |
+| `Callback` | `function(value)` run through the error-handling wrapper |
+| `Tooltip` | Hover text on the title |
+| `DependsOn` | `{ Flag = value, ... }` — row hides unless all match |
+| `Visible` | `boolean` or `function(flags) -> boolean` |
+| `Locked` | `boolean` or `function(flags) -> boolean` — dims row, disables input, shows lock icon |
+| `LockedTitle` | Tooltip text on the lock icon |
+| `Save`, `Ignore` | `Save = false` or `Ignore = true` excludes the element from configs |
+
+Methods on elements: `el:Get()`, `el:Set(value, silent)`, `el:SetVisible(bool)`, `el:SetLocked(bool, reason)`, `el:SetTitle(text)`, `el:SetDesc(text)`, `el:SetTooltip(text)`, `el:OnChanged(fn)`, `el:Destroy()`. `Paragraph` adds `SetContent(textOrLines)`.
+
+| Element | Specific options |
+|---|---|
+| `Toggle` | `Keybind = "F5"` attaches a keycap that flips the toggle |
+| `Slider` | `Min`, `Max`, `Default`, `Step` (or `Rounding` decimals), `Suffix`; methods `Step(delta)`, `Describe()` |
+| `Dropdown` | `Options` (strings or `{ Label, Value, Disabled }`), `Default`, `Multi`, `Searchable`; methods `SetOptions(source)`, `GetOptions()` |
+| `Input` | `Default`, `Placeholder`, `Numeric`, `Pattern`, `Finished` (commit on focus loss), `Width`; `Focus()` |
+| `Keybind` | `Default` key name, `Mode` (`"Toggle"`, `"Hold"`, `"Always"`), `OnState(state)`; `StartCapture()`, `SetMode(mode)`, `GetState()`, `Set({ key, mode })` |
+| `Colorpicker` | `Default` `Color3`, `Transparency = true` adds alpha; `Open()`, `Set(color, silent, alpha)`, `GetTransparency()` |
+| `Button` | `ButtonText` (or `Title`), `Style` = `"primary"` / `"ghost"` / `"danger"`, `Icon`, `LoadingText`, `Confirm` (boolean or dialog options); `Invoke()`, `SetText()`, `SetLoading(bool)` |
+| `Paragraph` | `Title` (heading) and `Content` (string or list of lines) |
+| `Divider` | `Title` — optional centered caption |
+| `Tag` | `Title` row label, `Text` pill caption; `Set(text)` |
+
+### Keybind modes
+
+| Mode | Press | Release |
+|---|---|---|
+| `Toggle` (default) | flips state | — |
+| `Hold` | sets state `true` | sets state `false` |
+| `Always` | sets state `true` | stays `true` (only `Hold` clears on release) |
+
+Capture: click the keycap (or `StartCapture()`), press a key or mouse button; `Esc` cancels, `Backspace`/`Delete` clears to `None`. Combos use names like `F5`, `RightControl`, `MB1`.
+
+## Overlays
+
+```lua
+win:Notify({
+    Kind = "success",           -- info | success | warn | error
+    Title = "Config loaded",
+    Content = "main applied · 14 elements",
+    Duration = 3,               -- seconds; nil = sticky until dismissed
+    Sticky = false,             -- with nil Duration: false → 4 s, default true
+    Actions = {
+        { Title = "Speed slider", Callback = function() win:JumpToElement(win:GetElement("Speed"), true) end },
+        { Title = "Copy", Copy = "text to clipboard" },
+    },
+})
+
+win:Dialog({
+    Title = "Rename profile",
+    Content = "Spaces become dashes.",
+    Input = { Default = "main", Placeholder = "profile name", Pattern = "^[%w_%- ]+$" },
+    ConfirmText = "Rename",
+    CancelText = false,         -- single-button dialog (defaults to "OK")
+    Danger = false,             -- red confirm button
+    Dismissable = true,         -- false disables Esc / scrim cancel
+    OnConfirm = function(value) end,
+    OnCancel = function() end,
+})
+```
+
+- Toasts stack top-right (max 4 visible, rest queued behind a "+N more" pill), pause on hover, and show a progress line for timed toasts.
+- The palette (`Ctrl+K`) fuzzily searches flagged elements, tabs and `AddCommand` actions. `↑/↓` or `Tab/Shift+Tab` navigate, `Enter` activates (toggle / jump / run), `←/→` step sliders (Shift ×10), `Esc` closes.
+- Dropdowns and the color picker open anchored popovers; `Esc` or an outside click closes them.
+
+## Configs and persistence
+
+Layout (per game, e.g. game `Blox Fruits`, PlaceId `2753915549`, folder `Sable`):
+
+```
+Sable/
+  BloxFruits_2753915549/
+    settings.json            -- accent, skin, density, scale, toggle key, bounds, last tab, autoload, acrylic, last profile
+    configs/
+      main.json
+      alt.json
+```
+
+- JSON schema v2: `{ __version, __meta = { name, savedAt, elements, place }, flags = { Flag = { __type, ... } } }`; v1 payloads migrate on read.
+- Only `Toggle`, `Slider`, `Dropdown`, `Input`, `Keybind`, `Colorpicker` are saved; `Button`/`Paragraph`/`Divider`/`Tag`, flags starting with `__`, and `Save = false` elements are skipped.
+- Live save: edits mark the status bar `○ Unsaved` and autosave 0.4 s later; `Ctrl+S` / `SaveNow()` saves immediately.
+- Shared storage is namespaced per game/place; profile names are sanitized (alphanumeric, `_`, `-`, max 28 chars).
+- No filesystem (some executors/Studio): storage falls back to an in-memory map for the session.
+- Share codes (F-03): `sable://<base64 of JSON { v, n, f }>`.
+
+`Config` manager methods (`local cfg = win:Configs()`):
+
+| Method | Result |
+|---|---|
+| `cfg:Save(name, opts)` | `ok, count \| err` |
+| `cfg:Load(name)` / `:Reload()` | `ok, applied, skipped \| false, err` |
+| `cfg:Delete(name)` | `true \| false, err` |
+| `cfg:Rename(old, new)`, `:Duplicate(old, new)` | `true, target \| false, err` |
+| `cfg:SwitchTo(name)` | `ok, applied, extra` (`extra == "created"` when new) |
+| `cfg:List()` | sorted profile names |
+| `cfg:Flush()`, `:MarkDirty()`, `:SetActive(name)`, `:SetAutosave(bool)` | housekeeping |
+| `cfg:Export(name?)` | `"sable://…"` or nil, err |
+| `cfg:Preview(code)` | `{ name, count, total, payload }` or nil, err |
+| `cfg:Apply(code, { Save = bool, Name = str })` | `ok, applied, skipped, name \| false, err` |
+| `cfg:Snapshot()`, `cfg:CountMatches(flags)` | raw flag table + count |
+| `Config.Decode(code)`, `Config.dirFor(folder)` | static helpers |
+
+Invalid or wrong-typed payload values are skipped, never executed.
+
+## Error handling (F-04)
+
+`win:RunCallback` wraps every user callback in `xpcall`. Errors are pushed to `Sable.ErrorLog` (last 20, with timestamp, message, stack) and shown as an error toast with a **Copy** action (suppressed when `Sable.NotifyOnError = false`). The built-in **Sable** tab lists them under **Errors**.
+
+## Built-in "Sable" tab
+
+Mounted as the last tab on every window (unless no window):
+
+- **Interface** — accent, skin, density, UI scale, acrylic, toggle key
+- **Configs** — active profile, quick-profile buttons, save, new (dialog), duplicate, rename, delete, export/copy share code, import share code, autoload toggle
+- **Errors** — recent callback errors with Copy
+- **About** — version, window count, unload button
+
+## Visual system
+
+| Token | Dark | Use |
+|---|---|---|
+| Canvas | `#07080A` | page / scrim |
+| Surface | `#101114` | window body |
+| Raised / Input | `#1B1E23` / `#0B0C0F` | chips, hover / text boxes, wells |
+| Text / 2 / 3 | `#E9EBEE` / `#9BA1AB` / `#6A7079` | titles / controls / meta |
+| Signal | `#FF8A3D` → `#FFB86B` | toggles, slider fill, active nav, focus |
+| Good / Bad | `#4ADE9B` / `#FF5C5C` | success / destructive |
+
+- Accents: Signal, Mint, Iris, Rose, Ice, Mono (they swap only accent + glow; graphite base never changes). `Light` skin available.
+- Radii: window 14 · popover 9–12 · controls 6–7 · pills 999.
+- Fonts: `Gotham` / `GothamMedium` / `GothamSemibold`, `Code` for keycaps · 13 titles · 11 descriptions · 9.5–10.5 meta.
+- Motion: 120–180 ms `Quad`/`Out` tweens; window open scales `.96 → 1` + fade.
+- Responsive: sidebar collapses to a 56 px icon rail below 560 px design width; header search collapses to an icon below 600 px; min size 480×320.
+- Roblox mapping: Frames + `UICorner` + `UIStroke` + `UIGradient`, `UIListLayout`/`UIPadding`, `UIScale` for the scale setting and child overlays.
+- Acrylic: one `BlurEffect` (`Size = 16`) is created parented to `Lighting` and toggled; `win.acrylicSupported` reports whether creation succeeded.
+- Icons: Lucide-style glyphs as `rbxassetid://` ImageLabels (asset ids from the Footagesus/Icons pack). Add or override with `Sable:AddIcon("my-icon", "rbxassetid://123")`; unknown names fall back to a placeholder square. Icon set: `layout-dashboard, swords, sword, eye, terminal, zap, save, layers, palette, …` (full table in `src/core/Icons.lua`).
+
+## Feature checklist (v1.0 = Tier 0 + F-01…F-10)
+
+| ID | Feature | Where |
+|---|---|---|
+| — | Window shell, 720×480 default, drag/resize, minimize, responsive rail, status bar, tooltips, popovers | `src/Window.lua`, `src/overlay/*` |
+| — | 10 elements + collapsible sections + tabs with badges | `src/elements/*`, `src/ui/*` |
+| — | Theme system: 6 accents, 2 skins, 2 densities, scale, token binding | `src/core/Theme.lua` |
+| F-01 | Command palette: fuzzy elements/tabs/actions, Enter to run, ←/→ slider adjust, live value | `src/overlay/Palette.lua` |
+| F-02 | `DependsOn`, `Visible`, `Locked` declarative rules + imperative setters | `src/core/Element.lua`, `Window:RefreshDeps` |
+| F-03 | Share codes `sable://<base64 JSON>` with preview + apply | `src/systems/Config.lua` |
+| F-04 | Error toast with Copy + 20-entry error history | `src/overlay/Notify.lua`, `src/systems/ErrorLog.lua`, `src/Init.lua` |
+| F-05 | Live save: dirty indicator, 0.4 s autosave, Ctrl+S | `src/systems/Config.lua`, `src/Window.lua` |
+| F-06 | Keyboard-first: Ctrl+K, Ctrl+1..9, Esc layers, palette arrows, binds | `src/Window.lua`, `src/overlay/Palette.lua` |
+| F-07 | Density Compact/Comfortable + scale 0.75–1.25 | `src/core/Theme.lua`, `Window:SetDensity/SetScale` |
+| F-08 | Search → jump to element + flash highlight | `Window:JumpToElement`, `Element:Highlight` |
+| F-09 | Per-game namespace `Sable/<Game>_<PlaceId>/configs/*.json` | `src/systems/Config.lua`, `Settings.lua` |
+| F-10 | Live status bar: executor, game, FPS, ping, active config, save state | `src/Window.lua` sampler |
+
+## Project layout
+
+```
+src/
+  core/       Util, Icons, Theme, Creator, Element
+  lib/        Json
+  elements/   Keybind, Toggle, Slider, Dropdown, Input, Colorpicker, Button, Paragraph, Divider, Tag
+  overlay/    Popover, Tooltip, Notify, Dialog, Palette
+  systems/    ErrorLog, Settings, Config
+  ui/         Section, Tab
+  Window.lua  window shell, navigation, input routing, status bar, sampler
+  Init.lua    public entry points, built-in Sable tab
+build/build.js      concatenates modules in load order → dist/Sable.lua
+dist/Sable.lua      single-file bundle for loadstring(game:HttpGet(...))()
+examples/Showcase.lua
+design/             README.md, FEATURE-RESEARCH.md, sable-mockup.html
+```
+
+Each source module is a chunk that assumes `local Sable = {}` and finishes with `Sable.<Name> = <Module>`; `build/build.js` wraps them in one scope and appends `return Sable`. Code is written to the Lua 5.1 grammar subset (no `continue`, `+=`, type annotations, interpolated strings or bitwise operators) so both Lua 5.1 parsers and Luau accept it.
+
+## Build and checks
+
+```sh
+node build/build.js          # → dist/Sable.lua
+```
+
+Validation performed during development:
+
+- `luaparse` (Lua 5.1 mode) parsed all 28 source modules, `dist/Sable.lua` and `examples/Showcase.lua` without errors.
+- Pure-Lua modules (`Util`, `Json`, `Config`) ran under `fengari` with Roblox API stubs: base64 round-trips (binary 0–255), fuzzy ranking, combo parsing/matching, JSON encode/decode (escapes, surrogate pairs, exponents, malformed input, depth guard), config save/load/flush, share-code export/decode/preview/apply, wrong-type skipping, legacy v1 migration and profile path sanitization — 116 assertions passing.
+
+Not verified: live rendering inside the Roblox client (Instance tree, fonts, image asset ids, `BlurEffect` availability) has not been exercised here; the unit smoke tests do not cover UI construction.
+
+## Credits
+
+- Icons: [Lucide](https://lucide.dev) (ISC) via the Footagesus/Icons Roblox asset pack.

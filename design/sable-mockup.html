@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SABLE — UI Library Design v1</title>
+<style>
+  :root{
+    --bg:#07080A;
+    --surface:#101114;
+    --surface-2:#15171B;
+    --surface-3:#1B1E23;
+    --line:rgba(255,255,255,.065);
+    --line-soft:rgba(255,255,255,.04);
+    --text:#E9EBEE;
+    --text-2:#9BA1AB;
+    --text-3:#6A7079;
+    --accent:#FF8A3D;
+    --accent-2:#FFB86B;
+    --accent-dim:rgba(255,138,61,.14);
+    --good:#4ADE9B;
+    --bad:#FF5C5C;
+    --font:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 500px at 12% -10%, rgba(255,138,61,.055), transparent 60%),
+      radial-gradient(800px 600px at 100% 0%, rgba(90,120,255,.045), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font);
+    -webkit-font-smoothing:antialiased;
+    padding:48px 40px 80px;
+  }
+  .page{max-width:1560px;margin:0 auto}
+
+  /* ---------- page chrome ---------- */
+  .doc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:40px}
+  .brandline{display:flex;align-items:center;gap:14px}
+  .mark{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+    background:linear-gradient(150deg,#FFB86B,#FF7A2F 55%,#E2561A);
+    box-shadow:0 6px 18px -6px rgba(255,138,61,.6), inset 0 1px 0 rgba(255,255,255,.35)}
+  .doc-title{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
+  .doc-title span{color:var(--text-3);font-weight:450}
+  .doc-sub{margin:6px 0 0;font-size:12.5px;color:var(--text-3);letter-spacing:.01em}
+  .doc-meta{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .pill{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);
+    border:1px solid var(--line);background:rgba(255,255,255,.02);padding:6px 10px;border-radius:999px}
+  .pill.on{color:var(--accent-2);border-color:rgba(255,138,61,.3);background:rgba(255,138,61,.07)}
+
+  .row{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start;margin-bottom:56px}
+  .frame{display:flex;flex-direction:column;gap:12px}
+  .caption{font-size:11.5px;color:var(--text-3);letter-spacing:.02em;display:flex;gap:8px;align-items:center}
+  .caption b{color:var(--text-2);font-weight:550}
+  .caption .dot{width:3px;height:3px;border-radius:50%;background:var(--text-3)}
+
+  /* ---------- window shell ---------- */
+  .win{
+    width:720px;height:480px;position:relative;border-radius:14px;overflow:hidden;
+    background:linear-gradient(180deg, rgba(19,21,25,.97), rgba(13,14,17,.97));
+    border:1px solid rgba(255,255,255,.075);
+    box-shadow:0 40px 80px -28px rgba(0,0,0,.9), 0 2px 0 rgba(255,255,255,.03) inset, 0 0 0 1px rgba(0,0,0,.5);
+    display:flex;flex-direction:column;
+  }
+  .win::before{
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:radial-gradient(600px 200px at 20% -20%, rgba(255,255,255,.05), transparent 70%);
+  }
+  .win.small{width:420px;height:320px}
+
+  /* header */
+  .hdr{height:52px;flex:0 0 52px;display:flex;align-items:center;gap:12px;padding:0 12px 0 14px;
+    border-bottom:1px solid var(--line-soft);position:relative;z-index:3}
+  .logo{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;flex:0 0 auto;
+    background:linear-gradient(150deg,#FFB86B,#FF7A2F 55%,#E2561A);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+  .wtitle{font-size:12.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap}
+  .wtitle em{font-style:normal;color:var(--text-3);font-weight:450}
+  .ver{font-size:9.5px;font-family:var(--mono);color:var(--accent-2);background:rgba(255,138,61,.1);
+    border:1px solid rgba(255,138,61,.22);padding:2px 6px;border-radius:5px;letter-spacing:.02em}
+  .spacer{flex:1}
+
+  .search{height:28px;width:186px;display:flex;align-items:center;gap:7px;padding:0 8px;border-radius:7px;
+    background:#0B0C0F;border:1px solid var(--line)}
+  .search span{font-size:11px;color:var(--text-3)}
+  .kbd{font-family:var(--mono);font-size:9.5px;color:var(--text-3);background:#171A1F;
+    border:1px solid var(--line);border-radius:4px;padding:1px 5px;letter-spacing:.03em}
+
+  .seg{display:flex;background:#0B0C0F;border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+  .seg div{font-size:10.5px;padding:4px 9px;border-radius:5px;color:var(--text-3)}
+  .seg div.on{background:var(--surface-3);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+
+  .wctl{display:flex;gap:4px;margin-left:4px}
+  .wctl i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--text-3)}
+  .wctl i.close{color:#C9CDD4}
+
+  /* body */
+  .body{flex:1;display:flex;min-height:0;position:relative;z-index:2}
+
+  .side{width:176px;flex:0 0 176px;padding:10px 8px;display:flex;flex-direction:column;gap:2px;
+    border-right:1px solid var(--line-soft)}
+  .sect{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#565C66;
+    padding:10px 8px 6px;font-weight:600}
+  .nav{height:32px;display:flex;align-items:center;gap:9px;padding:0 9px;border-radius:7px;
+    font-size:12px;color:var(--text-2);position:relative}
+  .nav svg{opacity:.8}
+  .nav .cnt{margin-left:auto;font-size:9.5px;font-family:var(--mono);color:var(--text-3)}
+  .nav.on{color:var(--text);background:linear-gradient(90deg,rgba(255,138,61,.15),rgba(255,138,61,.015))}
+  .nav.on::before{content:"";position:absolute;left:-8px;top:8px;bottom:8px;width:2px;border-radius:2px;
+    background:linear-gradient(180deg,var(--accent-2),var(--accent));box-shadow:0 0 10px rgba(255,138,61,.55)}
+  .nav.on svg{color:var(--accent);opacity:1}
+
+  .side-foot{margin-top:auto;border-top:1px solid var(--line-soft);padding-top:10px}
+  .exec{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.018);
+    border:1px solid var(--line-soft)}
+  .avatar{width:20px;height:20px;border-radius:5px;background:linear-gradient(140deg,#2A2E36,#171A1F);
+    display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--text-2);border:1px solid var(--line)}
+  .exec .nm{font-size:10.5px;color:var(--text-2);line-height:1.25}
+  .exec .nm b{display:block;color:var(--text);font-weight:550;font-size:11px}
+  .live{width:5px;height:5px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good);margin-left:auto}
+
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .content{flex:1;overflow:hidden;padding:14px 18px 4px}
+  .group{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#565C66;font-weight:600;
+    display:flex;align-items:center;gap:8px;margin:2px 0 2px}
+  .group::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-soft),transparent)}
+
+  .el{height:46px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line-soft);padding:0 4px}
+  .el:last-child{border-bottom:0}
+  .el .txt{min-width:0}
+  .el .t{font-size:12px;color:var(--text);letter-spacing:.005em}
+  .el .d{font-size:10.5px;color:var(--text-3);margin-top:2px}
+  .el .ctl{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+  /* controls */
+  .sw{width:34px;height:19px;border-radius:999px;background:#22262D;position:relative;flex:0 0 auto;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
+    background:#7C838E;transition:.16s}
+  .sw.on{background:linear-gradient(180deg,#FF9A52,#F0761F);box-shadow:0 0 12px -2px rgba(255,138,61,.55), inset 0 1px 0 rgba(255,255,255,.3)}
+  .sw.on::after{left:17px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.45)}
+
+  .slider{width:132px;display:flex;align-items:center;gap:9px}
+  .track{flex:1;height:4px;border-radius:99px;background:#24272E;position:relative}
+  .track .fill{position:absolute;left:0;top:0;bottom:0;width:62%;border-radius:99px;
+    background:linear-gradient(90deg,#F0761F,#FFB86B)}
+  .track .knob{position:absolute;left:62%;top:50%;transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;
+    background:#fff;box-shadow:0 0 0 3px rgba(255,138,61,.22), 0 1px 3px rgba(0,0,0,.6)}
+  .val{font-family:var(--mono);font-size:10.5px;color:var(--text-2);background:#0B0C0F;border:1px solid var(--line);
+    border-radius:5px;padding:2px 6px;min-width:34px;text-align:center}
+
+  .sel{height:26px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:6px;font-size:11px;
+    color:var(--text-2);background:#0B0C0F;border:1px solid var(--line);min-width:112px}
+  .sel .caret{margin-left:auto;color:var(--text-3)}
+
+  .btn{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 11px;border-radius:6px;font-size:11px;
+    font-weight:550;letter-spacing:.01em}
+  .btn.pri{background:linear-gradient(180deg,#FF9A52,#F0761F);color:#1A0E04;
+    box-shadow:0 2px 10px -3px rgba(255,138,61,.6), inset 0 1px 0 rgba(255,255,255,.3)}
+  .btn.ghost{background:#171A1F;color:var(--text-2);border:1px solid var(--line)}
+  .btn.danger{background:rgba(255,92,92,.1);color:#FF8A8A;border:1px solid rgba(255,92,92,.22)}
+
+  .kb{height:24px;min-width:30px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;
+    color:var(--text-2);background:#0B0C0F;border:1px solid var(--line);border-bottom-color:rgba(0,0,0,.6);
+    border-radius:5px;padding:0 6px}
+
+  /* status bar */
+  .status{height:28px;flex:0 0 28px;display:flex;align-items:center;gap:14px;padding:0 14px;
+    border-top:1px solid var(--line-soft);font-size:10px;color:var(--text-3);font-family:var(--mono);letter-spacing:.01em}
+  .status .s{display:flex;align-items:center;gap:5px}
+  .status .ok{width:4px;height:4px;border-radius:50%;background:var(--good);box-shadow:0 0 6px var(--good)}
+  .status .r{margin-left:auto;display:flex;gap:14px}
+
+  /* overlay: palette */
+  .overlay{position:absolute;inset:0;background:rgba(5,6,8,.55);backdrop-filter:blur(7px) saturate(.9);
+    display:flex;justify-content:center;align-items:flex-start;padding-top:64px;z-index:9}
+  .pal{width:480px;border-radius:12px;overflow:hidden;background:rgba(17,19,23,.96);
+    border:1px solid rgba(255,255,255,.09);box-shadow:0 30px 70px -20px rgba(0,0,0,.95)}
+  .pal-in{height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line)}
+  .pal-in input{all:unset;flex:1;font-size:12.5px;color:var(--text)}
+  .pal-in input::placeholder{color:var(--text-3)}
+  .pal-list{padding:6px}
+  .pitem{height:36px;display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:7px;font-size:12px;
+    color:var(--text-2)}
+  .pitem.on{background:rgba(255,138,61,.11);color:var(--text)}
+  .pitem.on .ico{color:var(--accent);border-color:rgba(255,138,61,.25);background:rgba(255,138,61,.1)}
+  .ico{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:#15181D;
+    border:1px solid var(--line-soft);color:var(--text-3);flex:0 0 auto}
+  .pitem .cat{margin-left:auto;font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:#565C66}
+  .pal-foot{height:30px;display:flex;align-items:center;gap:12px;padding:0 12px;border-top:1px solid var(--line-soft);
+    font-size:10px;color:var(--text-3);background:rgba(255,255,255,.012)}
+  .pal-foot span{display:flex;align-items:center;gap:5px}
+
+  /* notifications */
+  .notes{position:absolute;top:62px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:10;width:290px}
+  .note{background:rgba(20,22,27,.96);border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:10px 10px 11px 12px;
+    display:flex;gap:9px;position:relative;overflow:hidden;box-shadow:0 16px 40px -18px rgba(0,0,0,.9)}
+  .note::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--accent-2),var(--accent))}
+  .note.good::before{background:linear-gradient(180deg,#7CF0BE,#3BCE8C)}
+  .note .nt{font-size:11.5px;font-weight:600;letter-spacing:.005em}
+  .note .nb{font-size:10.5px;color:var(--text-3);margin-top:2px;line-height:1.4}
+  .note .nx{margin-left:auto;color:var(--text-3);align-self:flex-start}
+  .note .prog{position:absolute;left:0;bottom:0;height:1.5px;background:rgba(255,138,61,.5);width:64%}
+  .note.good .prog{background:rgba(59,206,140,.45)}
+
+  /* dropdown */
+  .drop{position:absolute;right:14px;top:296px;width:172px;background:rgba(21,23,28,.98);
+    border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:4px;z-index:11;
+    box-shadow:0 24px 50px -18px rgba(0,0,0,.9)}
+  .ditem{height:28px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:6px;font-size:11px;color:var(--text-2)}
+  .ditem.on{color:var(--text);background:rgba(255,255,255,.045)}
+  .ditem .tick{margin-left:auto;color:var(--accent)}
+
+  /* ---------- component sheet ---------- */
+  .sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}
+  .card{background:linear-gradient(180deg,rgba(20,22,27,.85),rgba(14,15,18,.85));border:1px solid var(--line);
+    border-radius:12px;padding:16px 16px 18px}
+  .card h4{margin:0 0 14px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#565C66;font-weight:650}
+  .stack{display:flex;flex-direction:column;gap:10px}
+  .hstack{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .lbl{font-size:11px;color:var(--text-3)}
+
+  .swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .swatch{border-radius:8px;border:1px solid var(--line);overflow:hidden}
+  .swatch .chip{height:38px}
+  .swatch .meta{padding:6px 8px;font-family:var(--mono);font-size:9px;color:var(--text-3);line-height:1.5}
+  .swatch .meta b{display:block;color:var(--text-2);font-weight:500}
+
+  .type-row{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line-soft);padding:7px 0}
+  .type-row span:first-child{width:74px;font-family:var(--mono);font-size:9.5px;color:#565C66}
+  .t-display{font-size:19px;font-weight:650;letter-spacing:-.02em}
+  .t-title{font-size:13px;font-weight:600}
+  .t-body{font-size:12px;color:var(--text-2)}
+  .t-meta{font-size:10.5px;color:var(--text-3)}
+  .t-mono{font-family:var(--mono);font-size:10.5px;color:var(--text-2)}
+
+  .cp{width:168px}
+  .cp .sq{height:86px;border-radius:7px;background:
+      linear-gradient(0deg,#000,transparent),
+      linear-gradient(90deg,#fff,transparent),
+      #FF8A3D;position:relative;border:1px solid var(--line)}
+  .cp .sq i{position:absolute;width:10px;height:10px;border-radius:50%;border:2px solid #fff;left:58%;top:36%;
+    box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+  .cp .hue{height:8px;border-radius:99px;margin-top:8px;
+    background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+  .cp .hex{margin-top:8px;display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;
+    color:var(--text-2);background:#0B0C0F;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+
+  .footer-note{margin-top:56px;border-top:1px solid var(--line-soft);padding-top:20px;display:flex;
+    justify-content:space-between;gap:24px;font-size:11px;color:var(--text-3);flex-wrap:wrap}
+  .footer-note b{color:var(--text-2);font-weight:550}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="doc-head">
+    <div>
+      <div class="brandline">
+        <div class="mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3.2 20.4 12 12 20.8 3.6 12Z" stroke="#20100A" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M12 8.2 15.8 12 12 15.8 8.2 12Z" fill="#20100A"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="doc-title">SABLE <span>— UI Library</span></h1>
+          <p class="doc-sub">Design v1 · graphite surfaces, one signal accent, flat element list · Roblox script hub</p>
+        </div>
+      </div>
+    </div>
+    <div class="doc-meta">
+      <div class="pill on">720 × 480 default</div>
+      <div class="pill">Acrylic optional</div>
+      <div class="pill">Luau · UDim2</div>
+    </div>
+  </div>
+
+  <!-- ============ STATE 1 + 2 ============ -->
+  <div class="row">
+
+    <!-- default -->
+    <div class="frame">
+      <div class="win">
+        <div class="hdr">
+          <div class="logo">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3.2 20.4 12 12 20.8 3.6 12Z" stroke="#20100A" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M12 8.6 15.4 12 12 15.4 8.6 12Z" fill="#20100A"/>
+            </svg>
+          </div>
+          <div class="wtitle">Sable <em>· Blox Fruits</em></div>
+          <div class="ver">v1.0.0</div>
+          <div class="spacer"></div>
+          <div class="search">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6A7079" stroke-width="2">
+              <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+            </svg>
+            <span>Search</span>
+            <div class="kbd" style="margin-left:auto">^K</div>
+          </div>
+          <div class="seg"><div>Main</div><div class="on">Alt</div></div>
+          <div class="wctl">
+            <i><svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 12h14"/></svg></i>
+            <i class="close"><svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></i>
+          </div>
+        </div>
+
+        <div class="body">
+          <div class="side">
+            <div class="sect">General</div>
+            <div class="nav on">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
+              Dashboard
+            </div>
+            <div class="nav">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2.2"/><circle cx="14" cy="17" r="2.2"/></svg>
+              Combat <span class="cnt">12</span>
+            </div>
+            <div class="nav">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c.8-3.6 3.9-5.4 7.5-5.4S18.7 16.4 19.5 20"/></svg>
+              Player
+            </div>
+            <div class="nav">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>
+              World
+            </div>
+            <div class="sect">Visuals</div>
+            <div class="nav">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+              ESP
+            </div>
+            <div class="nav">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
+              Interface
+            </div>
+            <div class="nav">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15H4.5a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.06-.06A2 2 0 1 1 8.57 5.2l.06.06A1.7 1.7 0 0 0 11.5 4.6V4.5a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" transform="scale(.86) translate(2 2)"/></svg>
+              Settings
+            </div>
+
+            <div class="side-foot">
+              <div class="exec">
+                <div class="avatar">W</div>
+                <div class="nm"><b>Wave</b>Executor · 3ms</div>
+                <div class="live"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="main">
+            <div class="content">
+              <div class="group">Auto farm</div>
+
+              <div class="el">
+                <div class="txt"><div class="t">Auto Farm</div><div class="d">Grind mobs around the current island</div></div>
+                <div class="ctl"><div class="sw on"></div></div>
+              </div>
+
+              <div class="el">
+                <div class="txt"><div class="t">Kill Aura</div><div class="d">Radius · 28 studs</div></div>
+                <div class="ctl">
+                  <div class="slider"><div class="track"><div class="fill"></div><div class="knob"></div></div></div>
+                  <div class="val">28</div>
+                </div>
+              </div>
+
+              <div class="el">
+                <div class="txt"><div class="t">Weapon</div></div>
+                <div class="ctl">
+                  <div class="sel">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9BA1AB" stroke-width="1.8"><path d="M14.5 4.5 19 9l-9.5 9.5H5v-4.5Z"/></svg>
+                    Dark Blade
+                    <svg class="caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+                  </div>
+                </div>
+              </div>
+
+              <div class="el">
+                <div class="txt"><div class="t">Auto Sell</div><div class="d">Every 30 seconds</div></div>
+                <div class="ctl"><div class="kb">F5</div><div class="sw"></div></div>
+              </div>
+
+              <div class="group" style="margin-top:10px">Safety</div>
+
+              <div class="el">
+                <div class="txt"><div class="t">Anti AFK</div></div>
+                <div class="ctl"><div class="sw on"></div></div>
+              </div>
+
+              <div class="el">
+                <div class="txt"><div class="t">Auto Rejoin</div><div class="d">Reconnect after kick</div></div>
+                <div class="ctl"><div class="btn ghost">Configure</div><div class="sw"></div></div>
+              </div>
+            </div>
+
+            <div class="status">
+              <div class="s"><div class="ok"></div>Injected</div>
+              <div class="s">Blox Fruits</div>
+              <div class="r">
+                <div class="s">142 fps</div>
+                <div class="s">62 ms</div>
+                <div class="s">config: main</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="caption"><b>01</b><span class="dot"></span>Default window · flat rows, hairline dividers, single accent</div>
+    </div>
+
+    <!-- palette -->
+    <div class="frame">
+      <div class="win">
+        <div class="hdr">
+          <div class="logo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3.2 20.4 12 12 20.8 3.6 12Z" stroke="#20100A" stroke-width="2" stroke-linejoin="round"/><path d="M12 8.6 15.4 12 12 15.4 8.6 12Z" fill="#20100A"/></svg></div>
+          <div class="wtitle">Sable <em>· Blox Fruits</em></div>
+          <div class="ver">v1.0.0</div>
+          <div class="spacer"></div>
+          <div class="search" style="border-color:rgba(255,138,61,.35)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF8A3D" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="color:#E9EBEE">kill</span><div class="kbd" style="margin-left:auto">^K</div></div>
+          <div class="seg"><div>Main</div><div class="on">Alt</div></div>
+          <div class="wctl"><i><svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 12h14"/></svg></i><i class="close"><svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></i></div>
+        </div>
+        <div class="body">
+          <div class="side">
+            <div class="sect">General</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>Dashboard</div>
+            <div class="nav on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2.2"/><circle cx="14" cy="17" r="2.2"/></svg>Combat <span class="cnt">12</span></div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c.8-3.6 3.9-5.4 7.5-5.4S18.7 16.4 19.5 20"/></svg>Player</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>World</div>
+            <div class="sect">Visuals</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>ESP</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Interface</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4"/></svg>Settings</div>
+            <div class="side-foot"><div class="exec"><div class="avatar">W</div><div class="nm"><b>Wave</b>Executor · 3ms</div><div class="live"></div></div></div>
+          </div>
+          <div class="main">
+            <div class="content">
+              <div class="group">Auto farm</div>
+              <div class="el"><div class="txt"><div class="t">Auto Farm</div><div class="d">Grind mobs around the current island</div></div><div class="ctl"><div class="sw on"></div></div></div>
+              <div class="el"><div class="txt"><div class="t">Kill Aura</div><div class="d">Radius · 28 studs</div></div><div class="ctl"><div class="slider"><div class="track"><div class="fill"></div><div class="knob"></div></div></div><div class="val">28</div></div></div>
+              <div class="el"><div class="txt"><div class="t">Weapon</div></div><div class="ctl"><div class="sel"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9BA1AB" stroke-width="1.8"><path d="M14.5 4.5 19 9l-9.5 9.5H5v-4.5Z"/></svg>Dark Blade<svg class="caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></div></div></div>
+              <div class="el"><div class="txt"><div class="t">Auto Sell</div><div class="d">Every 30 seconds</div></div><div class="ctl"><div class="kb">F5</div><div class="sw"></div></div></div>
+              <div class="group" style="margin-top:10px">Safety</div>
+              <div class="el"><div class="txt"><div class="t">Anti AFK</div></div><div class="ctl"><div class="sw on"></div></div></div>
+              <div class="el"><div class="txt"><div class="t">Auto Rejoin</div><div class="d">Reconnect after kick</div></div><div class="ctl"><div class="btn ghost">Configure</div><div class="sw"></div></div></div>
+            </div>
+            <div class="status">
+              <div class="s"><div class="ok"></div>Injected</div><div class="s">Blox Fruits</div>
+              <div class="r"><div class="s">142 fps</div><div class="s">62 ms</div><div class="s">config: main</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="overlay">
+          <div class="pal">
+            <div class="pal-in">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF8A3D" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input placeholder="Search elements, tabs, actions…" value="kill">
+              <div class="kbd">ESC</div>
+            </div>
+            <div class="pal-list">
+              <div class="pitem on"><div class="ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m5 19 7-14 7 14"/><path d="M8.5 13h7"/></svg></div>Kill Aura<span class="cat">Combat</span></div>
+              <div class="pitem"><div class="ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg></div>Kill Aura · delay<span class="cat">Combat</span></div>
+              <div class="pitem"><div class="ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 12h16M12 4v16"/></svg></div>Add kill aura to config<span class="cat">Action</span></div>
+            </div>
+            <div class="pal-foot">
+              <span><div class="kbd">↑↓</div>navigate</span>
+              <span><div class="kbd">↵</div>run</span>
+              <span style="margin-left:auto">3 results</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="caption"><b>02</b><span class="dot"></span>Command palette · fuzzy match, category tags, keyboard first</div>
+    </div>
+  </div>
+
+  <!-- ============ STATE 3 ============ -->
+  <div class="row">
+    <div class="frame">
+      <div class="win">
+        <div class="hdr">
+          <div class="logo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3.2 20.4 12 12 20.8 3.6 12Z" stroke="#20100A" stroke-width="2" stroke-linejoin="round"/><path d="M12 8.6 15.4 12 12 15.4 8.6 12Z" fill="#20100A"/></svg></div>
+          <div class="wtitle">Sable <em>· Blox Fruits</em></div>
+          <div class="ver">v1.0.0</div>
+          <div class="spacer"></div>
+          <div class="search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6A7079" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><div class="kbd" style="margin-left:auto">^K</div></div>
+          <div class="seg"><div class="on">Main</div><div>Alt</div></div>
+          <div class="wctl"><i><svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 12h14"/></svg></i><i class="close"><svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></i></div>
+        </div>
+        <div class="body">
+          <div class="side">
+            <div class="sect">General</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>Dashboard</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2.2"/><circle cx="14" cy="17" r="2.2"/></svg>Combat <span class="cnt">12</span></div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c.8-3.6 3.9-5.4 7.5-5.4S18.7 16.4 19.5 20"/></svg>Player</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>World</div>
+            <div class="sect">Visuals</div>
+            <div class="nav on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>ESP</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Interface</div>
+            <div class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4"/></svg>Settings</div>
+            <div class="side-foot"><div class="exec"><div class="avatar">W</div><div class="nm"><b>Wave</b>Executor · 3ms</div><div class="live"></div></div></div>
+          </div>
+          <div class="main">
+            <div class="content">
+              <div class="group">Highlights</div>
+              <div class="el"><div class="txt"><div class="t">Player Box</div><div class="d">2D outline · distance based</div></div><div class="ctl"><div class="sw on"></div></div></div>
+              <div class="el"><div class="txt"><div class="t">Name Tags</div></div><div class="ctl">
+                <div class="sel" style="border-color:rgba(255,138,61,.35);color:#E9EBEE">Health<svg class="caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FF8A3D" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></div>
+              </div></div>
+              <div class="el"><div class="txt"><div class="t">Tracers</div><div class="d">From bottom of screen</div></div><div class="ctl"><div class="sw"></div></div></div>
+              <div class="el"><div class="txt"><div class="t">Box Color</div></div><div class="ctl">
+                <div class="swatch" style="width:auto;border-radius:6px;display:flex;align-items:center;gap:7px;padding:4px 8px 4px 4px">
+                  <div style="width:18px;height:18px;border-radius:4px;background:linear-gradient(140deg,#FFB86B,#FF6B2C)"></div>
+                  <span style="font-family:var(--mono);font-size:10px;color:#9BA1AB">FF8A3D</span>
+                </div>
+              </div></div>
+              <div class="group" style="margin-top:10px">Filters</div>
+              <div class="el"><div class="txt"><div class="t">Max Distance</div></div><div class="ctl"><div class="slider"><div class="track"><div class="fill" style="width:41%"></div><div class="knob" style="left:41%"></div></div></div><div class="val">420</div></div></div>
+              <div class="el"><div class="txt"><div class="t">Team Check</div><div class="d">Skip same-team players</div></div><div class="ctl"><div class="sw on"></div></div></div>
+            </div>
+            <div class="status">
+              <div class="s"><div class="ok"></div>Injected</div><div class="s">Blox Fruits</div>
+              <div class="r"><div class="s">138 fps</div><div class="s">64 ms</div><div class="s">config: main</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="notes">
+          <div class="note">
+            <div class="ico" style="color:#FFB86B;border-color:rgba(255,138,61,.25);background:rgba(255,138,61,.1)">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".9" fill="currentColor"/><circle cx="12" cy="12" r="9"/></svg>
+            </div>
+            <div><div class="nt">Config loaded</div><div class="nb">“main” applied · 14 elements</div></div>
+            <div class="nx"><svg width="11" height="11" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></div>
+            <div class="prog"></div>
+          </div>
+          <div class="note good">
+            <div class="ico" style="color:#7CF0BE;border-color:rgba(74,222,155,.25);background:rgba(74,222,155,.1)">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12.5 4.5 4.5L19 7"/></svg>
+            </div>
+            <div><div class="nt">ESP enabled</div><div class="nb">3 players tracked</div></div>
+            <div class="nx"><svg width="11" height="11" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></div>
+            <div class="prog" style="width:22%"></div>
+          </div>
+        </div>
+
+        <div class="drop">
+          <div class="ditem on">Health<span class="tick"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span></div>
+          <div class="ditem">Name only</div>
+          <div class="ditem">Distance</div>
+          <div class="ditem">Tool + Health</div>
+        </div>
+      </div>
+      <div class="caption"><b>03</b><span class="dot"></span>Popover + notification stack · dropdowns anchor to their control</div>
+    </div>
+
+    <!-- component sheet -->
+    <div class="frame" style="flex:1;min-width:420px">
+      <div class="sheet">
+        <div class="card">
+          <h4>Buttons</h4>
+          <div class="stack">
+            <div class="hstack">
+              <div class="btn pri"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M13 3 4 14h6l-1 7 9-11h-6Z"/></svg>Execute</div>
+              <div class="btn ghost">Cancel</div>
+              <div class="btn danger">Unload</div>
+            </div>
+            <div class="lbl">Primary / ghost / destructive · 26px, radius 6, 11px semibold</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Toggle &amp; keybind</h4>
+          <div class="stack">
+            <div class="hstack"><div class="sw on"></div><div class="sw"></div><div class="kb">F5</div><div class="kb">Ctrl + H</div><div class="kb" style="color:#FF8A3D;border-color:rgba(255,138,61,.35)">…</div></div>
+            <div class="lbl">On-state carries the accent; listening keybind pulses the accent border</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Slider</h4>
+          <div class="stack">
+            <div class="hstack"><div class="slider" style="width:190px"><div class="track"><div class="fill" style="width:72%"></div><div class="knob" style="left:72%"></div></div></div><div class="val">72</div></div>
+            <div class="hstack"><div class="slider" style="width:190px"><div class="track"><div class="fill" style="width:18%"></div><div class="knob" style="left:18%"></div></div></div><div class="val">0.2</div></div>
+            <div class="lbl">4px track, 11px knob with 3px accent halo, mono value readout</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Color picker</h4>
+          <div class="hstack" style="align-items:flex-start">
+            <div class="cp">
+              <div class="sq"><i></i></div>
+              <div class="hue"></div>
+              <div class="hex"><span style="color:#6A7079">HEX</span>FF8A3D<span style="margin-left:auto;color:#6A7079">100%</span></div>
+            </div>
+            <div class="stack" style="gap:6px">
+              <div class="swatch" style="width:26px;height:22px"><div class="chip" style="height:22px;background:#FF8A3D"></div></div>
+              <div class="swatch" style="width:26px;height:22px"><div class="chip" style="height:22px;background:#4ADE9B"></div></div>
+              <div class="swatch" style="width:26px;height:22px"><div class="chip" style="height:22px;background:#6C8CFF"></div></div>
+              <div class="swatch" style="width:26px;height:22px"><div class="chip" style="height:22px;background:#FF5C5C"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Palette</h4>
+          <div class="swatches">
+            <div class="swatch"><div class="chip" style="background:#07080A"></div><div class="meta"><b>Canvas</b>#07080A</div></div>
+            <div class="swatch"><div class="chip" style="background:#101114"></div><div class="meta"><b>Surface</b>#101114</div></div>
+            <div class="swatch"><div class="chip" style="background:#1B1E23"></div><div class="meta"><b>Raised</b>#1B1E23</div></div>
+            <div class="swatch"><div class="chip" style="background:#FF8A3D"></div><div class="meta"><b>Signal</b>#FF8A3D</div></div>
+            <div class="swatch"><div class="chip" style="background:#4ADE9B"></div><div class="meta"><b>Good</b>#4ADE9B</div></div>
+            <div class="swatch"><div class="chip" style="background:#FF5C5C"></div><div class="meta"><b>Bad</b>#FF5C5C</div></div>
+          </div>
+          <div class="lbl" style="margin-top:10px">6 theme presets swap only the accent + glow, never the graphite base</div>
+        </div>
+
+        <div class="card">
+          <h4>Type scale</h4>
+          <div class="stack" style="gap:0">
+            <div class="type-row"><span>19 / 650</span><span class="t-display">Sable</span></div>
+            <div class="type-row"><span>13 / 600</span><span class="t-title">Element title</span></div>
+            <div class="type-row"><span>12 / 450</span><span class="t-body">Body copy for descriptions</span></div>
+            <div class="type-row"><span>10.5</span><span class="t-meta">Meta · descriptions, hints</span></div>
+            <div class="type-row" style="border:0"><span>9.5 / 600</span><span class="t-meta" style="letter-spacing:.14em;text-transform:uppercase">Section label</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <div><b>SABLE v1</b> — design proposal. Roblox build: Frames + UICorner + UIStroke + UIGradient, Lucide-style ImageLabels, optional acrylic blur, all motion 120–180ms <b>cubic-bezier(.2,.8,.2,1)</b>.</div>
+    <div>720 × 480 · min 480 × 320 · mobile rail collapses to 56px icons</div>
+  </div>
+</div>
+</body>
+</html>

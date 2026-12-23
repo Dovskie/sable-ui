@@ -2426,7 +2426,8 @@ function Dropdown.new(win, section, cfg)
 					Text = "",
 					AutoButtonColor = false,
 					Selectable = false,
-					Size = UDim2.new(1, 0, 0, ROW_H),
+					-- list has 3px left/right UIPadding; UIPadding does not shrink scale-sized children
+					Size = UDim2.new(1, -6, 0, ROW_H),
 					BackgroundTransparency = active and 0.88 or 1,
 					BackgroundColor3 = Theme.Token("accent"),
 					BorderSizePixel = 0,
@@ -2486,7 +2487,7 @@ function Dropdown.new(win, section, cfg)
 				Font = Enum.Font.Gotham,
 				TextSize = 11,
 				Text = "No results",
-				Size = UDim2.new(1, 0, 0, ROW_H),
+				Size = UDim2.new(1, -6, 0, ROW_H),
 				TextXAlignment = Enum.TextXAlignment.Center,
 				Theme = { TextColor3 = "text3" },
 				LayoutOrder = 1,
@@ -3751,7 +3752,8 @@ function Paragraph.new(win, section, cfg)
 		heading = Creator.New("TextLabel", {
 			Name = "Heading",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 0),
+			-- the frame pads 10 right + 8 left; UIPadding does not shrink scale-sized children
+			Size = UDim2.new(1, -18, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Font = Enum.Font.GothamMedium,
 			TextSize = 12,
@@ -3769,7 +3771,7 @@ function Paragraph.new(win, section, cfg)
 	local body = Creator.New("TextLabel", {
 		Name = "Body",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, -18, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
@@ -4181,9 +4183,17 @@ function Tooltip:Request(target, text)
 		local ok, parent = pcall(function()
 			return target.Parent
 		end)
-		if ok and parent and target.enabled ~= false then
-			self:_show(target, text)
+		if not (ok and parent) then
+			return
 		end
+		-- GuiObjects only have Enabled on some classes (buttons); frames raise on access.
+		local propOk, enabled = pcall(function()
+			return target.Enabled
+		end)
+		if propOk and enabled == false then
+			return
+		end
+		self:_show(target, text)
 	end)
 end
 
@@ -5400,7 +5410,8 @@ function Palette:BuildRow(entry, index)
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(1, 0, 0, ROW_H),
+		-- the list has LIST_PAD left/right UIPadding; rows subtract both pads themselves
+		Size = UDim2.new(1, -LIST_PAD * 2, 0, ROW_H),
 		BackgroundColor3 = Theme.Token("accent"),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -6764,9 +6775,11 @@ function Tab.new(win, cfg)
 	Creator.pad(scroll, 8, 14, 4, 18)
 	self.Scroll = scroll
 
+	-- UIPadding offsets children but does not shrink scale-based sizes, so subtract both pads:
+	-- 18 left + 14 right = 32.
 	local inner = Creator.New("Frame", {
 		Name = "Inner",
-		Size = UDim2.new(1, -2, 0, 0),
+		Size = UDim2.new(1, -32, 0, 0),
 		Position = UDim2.fromOffset(0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
@@ -8111,7 +8124,8 @@ function Window:_BuildNavItem(tab)
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(1, 0, 0, 34),
+		-- nav has 8px left/right UIPadding, which does not shrink scale-sized children
+		Size = UDim2.new(1, -16, 0, 34),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		LayoutOrder = #self.tabs,

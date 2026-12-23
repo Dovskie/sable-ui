@@ -52,7 +52,8 @@ function Paragraph.new(win, section, cfg)
 		heading = Creator.New("TextLabel", {
 			Name = "Heading",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 0),
+			-- the frame pads 10 right + 8 left; UIPadding does not shrink scale-sized children
+			Size = UDim2.new(1, -18, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Font = Enum.Font.GothamMedium,
 			TextSize = 12,
@@ -70,7 +71,7 @@ function Paragraph.new(win, section, cfg)
 	local body = Creator.New("TextLabel", {
 		Name = "Body",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, -18, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Font = Enum.Font.Gotham,
 		TextSize = 12,

@@ -1261,7 +1261,8 @@ function Window:_BuildNavItem(tab)
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(1, 0, 0, 34),
+		-- nav has 8px left/right UIPadding, which does not shrink scale-sized children
+		Size = UDim2.new(1, -16, 0, 34),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		LayoutOrder = #self.tabs,

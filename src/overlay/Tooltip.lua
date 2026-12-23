@@ -122,9 +122,17 @@ function Tooltip:Request(target, text)
 		local ok, parent = pcall(function()
 			return target.Parent
 		end)
-		if ok and parent and target.enabled ~= false then
-			self:_show(target, text)
+		if not (ok and parent) then
+			return
 		end
+		-- GuiObjects only have Enabled on some classes (buttons); frames raise on access.
+		local propOk, enabled = pcall(function()
+			return target.Enabled
+		end)
+		if propOk and enabled == false then
+			return
+		end
+		self:_show(target, text)
 	end)
 end
 

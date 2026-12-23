@@ -40,9 +40,11 @@ function Tab.new(win, cfg)
 	Creator.pad(scroll, 8, 14, 4, 18)
 	self.Scroll = scroll
 
+	-- UIPadding offsets children but does not shrink scale-based sizes, so subtract both pads:
+	-- 18 left + 14 right = 32.
 	local inner = Creator.New("Frame", {
 		Name = "Inner",
-		Size = UDim2.new(1, -2, 0, 0),
+		Size = UDim2.new(1, -32, 0, 0),
 		Position = UDim2.fromOffset(0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,

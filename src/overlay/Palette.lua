@@ -345,7 +345,8 @@ function Palette:BuildRow(entry, index)
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(1, 0, 0, ROW_H),
+		-- the list has LIST_PAD left/right UIPadding; rows subtract both pads themselves
+		Size = UDim2.new(1, -LIST_PAD * 2, 0, ROW_H),
 		BackgroundColor3 = Theme.Token("accent"),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,

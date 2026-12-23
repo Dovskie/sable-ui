@@ -164,7 +164,8 @@ function Dropdown.new(win, section, cfg)
 					Text = "",
 					AutoButtonColor = false,
 					Selectable = false,
-					Size = UDim2.new(1, 0, 0, ROW_H),
+					-- list has 3px left/right UIPadding; UIPadding does not shrink scale-sized children
+					Size = UDim2.new(1, -6, 0, ROW_H),
 					BackgroundTransparency = active and 0.88 or 1,
 					BackgroundColor3 = Theme.Token("accent"),
 					BorderSizePixel = 0,
@@ -224,7 +225,7 @@ function Dropdown.new(win, section, cfg)
 				Font = Enum.Font.Gotham,
 				TextSize = 11,
 				Text = "No results",
-				Size = UDim2.new(1, 0, 0, ROW_H),
+				Size = UDim2.new(1, -6, 0, ROW_H),
 				TextXAlignment = Enum.TextXAlignment.Center,
 				Theme = { TextColor3 = "text3" },
 				LayoutOrder = 1,

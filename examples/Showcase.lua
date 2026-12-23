@@ -7,7 +7,7 @@
 -- workspace folder) OR point SOURCE_URL at a hosted copy of dist/Sable.lua,
 -- then execute this file.
 
-local SOURCE_URL = "https://raw.githubusercontent.com/your-name/sable/main/dist/Sable.lua"
+local SOURCE_URL = "https://raw.githubusercontent.com/Dovskie/sable-ui/main/dist/Sable.lua"
 
 local function loadSable()
 	if type(readfile) == "function" and type(isfile) == "function" and type(loadstring) == "function" then

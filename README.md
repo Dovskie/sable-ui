@@ -12,7 +12,7 @@ Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairlin
 Host `dist/Sable.lua` (raw URL) and load it:
 
 ```lua
-local Sable = loadstring(game:HttpGet("https://raw.githubusercontent.com/your-name/sable/main/dist/Sable.lua"))()
+local Sable = loadstring(game:HttpGet("https://raw.githubusercontent.com/Dovskie/sable-ui/main/dist/Sable.lua"))()
 
 local win = Sable:Window({
     Title = "My Script",

@@ -8795,13 +8795,22 @@ end
 
 function Window:_RegisterBuiltins()
 	self:Bind("Ctrl+K", function()
+		if self.closed then
+			return
+		end
 		self:TogglePalette()
 	end)
 	self:Bind("Ctrl+S", function()
+		if self.closed then
+			return
+		end
 		self:SaveNow()
 	end)
 	for i = 1, 9 do
 		self:Bind("Ctrl+" .. tostring(i), function()
+			if self.closed then
+				return
+			end
 			if self.tabs[i] then
 				if self.root.Visible == false then
 					self:Restore()
@@ -8937,7 +8946,8 @@ function Window:Confirm(opts)
 end
 
 function Window:OpenPalette()
-	if not self._alive or self._dialog then
+	-- A closed window stays closed: Ctrl+K must not resurrect it (only Minimize is hotkey-restorable).
+	if not self._alive or self._dialog or self.closed then
 		return
 	end
 	if self.root.Visible == false then
@@ -9212,6 +9222,8 @@ function Window:_DismissTransient()
 	end
 end
 
+-- Minimize (— button, palette action, toggle key while open): hides the window but keeps it reachable
+-- from the floating pill, the toggle key, Ctrl+K / Ctrl+1..9 and OpenPalette().
 function Window:Minimize()
 	if not self._alive or self.minimized then
 		return
@@ -9226,6 +9238,8 @@ function Window:Minimize()
 	self:_UpdateNotifyPlacement()
 end
 
+-- Close (× button): a real close. The pill is hidden and window hotkeys (toggle key, Ctrl+K, Ctrl+S,
+-- Ctrl+1..9) are inert; only an explicit script call to Restore() brings the window back.
 function Window:Close()
 	if not self._alive then
 		return
@@ -9240,6 +9254,7 @@ function Window:Close()
 	self:_UpdateNotifyPlacement()
 end
 
+-- Explicit API show. Works from both Minimize and Close; hotkeys never call this on a closed window.
 function Window:Restore()
 	if not self._alive then
 		return
@@ -9253,7 +9268,11 @@ function Window:Restore()
 	self:_ClampPosition()
 end
 
+-- Toggle-key / pill behaviour: hides a visible window, restores a minimized one, ignores a closed one.
 function Window:Toggle()
+	if not self._alive or self.closed then
+		return
+	end
 	if self.root.Visible then
 		self:Minimize()
 	else
@@ -9405,7 +9424,8 @@ function Window:_OnInputBegan(input, gameProcessed)
 		return
 	end
 
-	if self.toggleKey and self.toggleKey ~= "None" and Util.inputMatches(input, self.toggleKey) then
+	-- The toggle key is ignored while closed (and does not swallow the key from binds/keybinds).
+	if not self.closed and self.toggleKey and self.toggleKey ~= "None" and Util.inputMatches(input, self.toggleKey) then
 		if not gameProcessed then
 			self:Toggle()
 			return

@@ -80,6 +80,9 @@ Every element with a `Flag` is indexed by the command palette and auto-saved/loa
 | `win:SetAcrylic(bool)`, `:SetToggleKey(key)`, `:SetAutoload(bool)` | Behaviour controls |
 | `win:Minimize()`, `:Restore()`, `:Toggle()`, `:Close()`, `:Destroy()` | Window lifecycle |
 
+- `Minimize()` (the `—` button) hides the window and leaves a floating pill; the toggle key, pill click, `Ctrl+K` and `Ctrl+1..9` bring it back.
+- `Close()` (the `×` button) is a real close: the pill is hidden and the toggle key and window shortcuts (`Ctrl+K`, `Ctrl+S`, `Ctrl+1..9`) do nothing until a script explicitly calls `win:Restore()`. Element keybinds and custom `win:Bind` combos keep running either way.
+
 Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Esc` closes the topmost layer (dialog → palette → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
 
 `Sable` entry points: `Sable.Version`, `Sable:AddIcon(name, assetId)`, `Sable:GetWindows()`, `Sable:Unload()`, `Sable.NotifyOnError`.

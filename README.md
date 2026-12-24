@@ -81,7 +81,7 @@ Every element with a `Flag` is indexed by the command palette and auto-saved/loa
 | `win:Minimize()`, `:Restore()`, `:Toggle()`, `:Close()`, `:Destroy()` | Window lifecycle |
 
 - `Minimize()` (the `—` button) hides the window and leaves a floating pill; the toggle key, pill click, `Ctrl+K` and `Ctrl+1..9` bring it back.
-- `Close()` (the `×` button) is a real close: the pill is hidden and the toggle key and window shortcuts (`Ctrl+K`, `Ctrl+S`, `Ctrl+1..9`) do nothing until a script explicitly calls `win:Restore()`. Element keybinds and custom `win:Bind` combos keep running either way.
+- `Close()` (the `×` button) is a real close, not a hide: it saves pending config changes and destroys the window and everything it owns (GUI, layers, toasts, palette, dialog, connections, keybinds, binds). The toggle key and window shortcuts then do nothing and the instance cannot be restored; create a new one with `Sable:Window(cfg)` if needed. `Destroy()` does the same teardown without the close flag, and `Minimize()` is the hide you can bring back.
 
 Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Esc` closes the topmost layer (dialog → palette → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
 

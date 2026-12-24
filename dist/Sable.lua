@@ -9238,23 +9238,21 @@ function Window:Minimize()
 	self:_UpdateNotifyPlacement()
 end
 
--- Close (× button): a real close. The pill is hidden and window hotkeys (toggle key, Ctrl+K, Ctrl+S,
--- Ctrl+1..9) are inert; only an explicit script call to Restore() brings the window back.
+-- Close (× button): a real close, not a hide. Saves pending config changes, then tears the window
+-- down completely (Destroy): GUI, layers, toasts, palette/dialog/popover, connections, keybinds and
+-- binds. The instance stays dead; the toggle key and window shortcuts do nothing. To go back to the
+-- UI, create a new window with Sable:Window(cfg). Use Minimize() for a restorable hide.
 function Window:Close()
 	if not self._alive then
 		return
 	end
-	self:_DismissTransient()
-	self.minimized = true
 	self.closed = true
-	self.root.Visible = false
-	if self.pill then
-		self.pill.Visible = false
-	end
-	self:_UpdateNotifyPlacement()
+	self.minimized = true
+	self:_DismissTransient()
+	self:Destroy()
 end
 
--- Explicit API show. Works from both Minimize and Close; hotkeys never call this on a closed window.
+-- Explicit API show: only re-opens a minimized window. A closed/destroyed window stays gone.
 function Window:Restore()
 	if not self._alive then
 		return
@@ -9268,7 +9266,7 @@ function Window:Restore()
 	self:_ClampPosition()
 end
 
--- Toggle-key / pill behaviour: hides a visible window, restores a minimized one, ignores a closed one.
+-- Toggle-key / pill behaviour: hides a visible window, restores a minimized one, ignores a dead one.
 function Window:Toggle()
 	if not self._alive or self.closed then
 		return
@@ -9555,6 +9553,53 @@ function Window:Destroy()
 	end
 	self.keyHandles = {}
 	self.binds = {}
+	self.commands = {}
+
+	-- Tear down tabs, sections and elements so tracked element connections (Theme.Changed, ...) are released.
+	local tabs = {}
+	for i, tab in ipairs(self.tabs) do
+		tabs[i] = tab
+	end
+	for i = #tabs, 1, -1 do
+		local tab = tabs[i]
+		if tab then
+			for j = #tab.sections, 1, -1 do
+				local section = tab.sections[j]
+				if section and section.Destroy then
+					pcall(section.Destroy, section)
+				end
+			end
+			tab.sections = {}
+			tab.elements = {}
+			if tab._nav and tab._nav.item then
+				pcall(function()
+					tab._nav.item:Destroy()
+				end)
+				tab._nav = nil
+			end
+			if tab.Scroll then
+				pcall(function()
+					tab.Scroll:Destroy()
+				end)
+				tab.Scroll = nil
+			end
+		end
+	end
+	-- Safety net for elements no longer owned by a section.
+	local leftovers = {}
+	for i, el in ipairs(self.elements) do
+		leftovers[i] = el
+	end
+	for i = #leftovers, 1, -1 do
+		local el = leftovers[i]
+		if el and el.Destroy then
+			pcall(el.Destroy, el)
+		end
+	end
+	self.tabs = {}
+	self.elements = {}
+	self.activeTab = nil
+	self.builtinTab = nil
 
 	if self.config then
 		pcall(function()

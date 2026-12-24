@@ -259,7 +259,6 @@ function Notify:_build(item)
 					Theme = { TextColor3 = accent and "accentHi" or "text2" },
 					Parent = btn,
 				})
-				btn.Activated = nil
 				btn.MouseButton1Click:Connect(function()
 					if not record.alive then
 						return

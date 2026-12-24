@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml)
 
-Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.0.0.
+Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.0.1.
 
 - Design spec: `design/README.md` · mockup: `design/sable-mockup.html`
 - Feature research / roadmap: `design/FEATURE-RESEARCH.md`
@@ -11,7 +11,7 @@ Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairlin
 - Realistic hub example: `examples/Hub.lua` (players, combat, movement, visuals, profiles)
 - Stress scene: `examples/Stress.lua` (240 generated elements with live benchmark timings)
 - API type definitions: `Sable.d.luau`
-- Changelog: `CHANGELOG.md` (v1.0.0)
+- Changelog: `CHANGELOG.md` (v1.0.1)
 
 ## Quick start
 

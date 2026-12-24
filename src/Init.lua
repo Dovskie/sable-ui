@@ -8,7 +8,7 @@ local ErrorLog = Sable.ErrorLog
 -- Keep the class table: `Sable.Window` below is replaced by the public constructor function.
 local Window = Sable.Window
 
-Sable.Version = "1.0.0"
+Sable.Version = "1.0.1"
 Sable.Windows = Sable.Windows or {}
 Sable.NotifyOnError = true
 Sable.Unloaded = false

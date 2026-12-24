@@ -404,7 +404,7 @@ function Window.new(cfg)
 	-- ── header ───────────────────────────────────────────────────────────────
 	local titleText = tostring(cfg.Title or "Sable")
 	local subtitleText = cfg.Subtitle ~= nil and tostring(cfg.Subtitle) or ""
-	local versionText = tostring(cfg.Version or ("v" .. tostring(Sable.Version or "1.0.0")))
+	local versionText = tostring(cfg.Version or ("v" .. tostring(Sable.Version or "1.0.1")))
 	self.subtitleText = subtitleText
 
 	local header = Creator.New("Frame", {

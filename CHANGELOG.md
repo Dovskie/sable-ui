@@ -4,6 +4,15 @@ All notable changes to Sable are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-24
+
+### Fixed
+
+- Toast action buttons no longer throw `Activated is not a valid member of TextButton`
+  when a notification with `Actions` is shown (removed the invalid property
+  assignment in `Notify._build`). Toasts with actions, including benchmark and
+  error toasts, now render and click correctly.
+
 ## [1.0.0] - 2026-12-24
 
 First public release of the single-file Roblox UI library.

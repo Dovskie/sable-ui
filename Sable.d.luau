@@ -1,5 +1,5 @@
 --!strict
--- Sable v1.0 public API type definitions (Luau).
+-- Sable v1.0.1 public API type definitions (Luau).
 --
 -- Usage:
 --   local Sable = loadstring(game:HttpGet(url))() :: Sable
@@ -7,7 +7,7 @@
 --   local Sable: Sable = require(path.to.Sable)
 --   local win = Sable:Window({ Title = "My Hub" })
 --
--- Shapes mirror dist/Sable.lua for v1.0.0. All option tables are optional
+-- Shapes mirror dist/Sable.lua for v1.0.1. All option tables are optional
 -- unless noted; unknown keys are ignored at runtime.
 
 export type AccentName = "Signal" | "Mint" | "Iris" | "Rose" | "Ice" | "Mono" | string

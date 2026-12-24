@@ -25,6 +25,8 @@ local DEFAULT_W, DEFAULT_H = 720, 480
 local MIN_W, MIN_H = 480, 320
 local MAX_W, MAX_H = 1100, 720
 local NOTIFY_W = 296
+local MIN_FIT_SCALE = 0.45
+local FIT_MARGIN = 24
 
 local MODIFIER_KEYS = {
 	LeftControl = true,
@@ -44,6 +46,11 @@ Window.__index = Window
 local function viewportSize()
 	local camera = workspace.CurrentCamera
 	return camera and camera.ViewportSize or Vector2.new(1280, 720)
+end
+
+local function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh, pad)
+	local p = pad or 0
+	return ax < bx + bw + p and ax + aw > bx - p and ay < by + bh + p and ay + ah > by - p
 end
 
 local function normalizeKey(value)
@@ -134,6 +141,12 @@ function Window.new(cfg)
 	self.designW = DEFAULT_W
 	self.designH = DEFAULT_H
 	self.scale = 1
+	self.userScale = 1
+	self._kbShift = nil
+	do
+		local ok, mobile = pcall(Util.isMobile)
+		self.touch = (ok and mobile == true) or false
+	end
 	self.acrylic = false
 	self.acrylicSupported = false
 	self.toggleKey = "RightControl"
@@ -190,8 +203,9 @@ function Window.new(cfg)
 	if loaded then
 		scaleValue = tonumber(self.settings:Get("scale")) or scaleValue
 	end
-	self.scale = Util.clamp(scaleValue, 0.75, 1.25)
-	self.settings.data.scale = self.scale
+	self.userScale = Util.clamp(scaleValue, 0.75, 1.25)
+	self.scale = self.userScale
+	self.settings.data.scale = self.userScale
 
 	local tk = normalizeKey(cfg.ToggleKey)
 	if loaded then
@@ -227,12 +241,18 @@ function Window.new(cfg)
 	end
 
 	-- ── ScreenGui + window root ──────────────────────────────────────────────
+	local liveCount = 0
+	for _, w in ipairs(Sable.Windows or {}) do
+		if w and w._alive ~= false then
+			liveCount = liveCount + 1
+		end
+	end
 	local gui = Creator.New("ScreenGui", {
 		Name = "Sable",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		DisplayOrder = 999,
+		DisplayOrder = 999 + liveCount,
 	})
 	self.gui = gui
 	mountGui(gui)
@@ -277,10 +297,44 @@ function Window.new(cfg)
 			root.Size = UDim2.fromOffset(self.designW, self.designH)
 		end
 	end
+	-- Effective scale shrinks to fit small viewports/touch screens; userScale keeps the
+	-- user's chosen zoom so the same setting is restored on a larger screen.
+	self.scale = self:_ComputeEffectiveScale()
+	self.settings.data.scale = self.userScale
+	if self.scaleObj then
+		self.scaleObj.Scale = self.scale
+	end
+	if self.notifyScale then
+		self.notifyScale.Scale = self.scale
+	end
+
 	local savedX, savedY = tonumber(self.settings:Get("x")), tonumber(self.settings:Get("y"))
 	local x = savedX or math.floor((vp.X - self.designW * self.scale) / 2)
 	local y = savedY or math.floor((vp.Y - self.designH * self.scale) / 2)
-	root.Position = UDim2.fromOffset(x, y)
+
+	-- Cascade away from other visible windows so multiple windows never stack in place.
+	local rw, rh = self.designW * self.scale, self.designH * self.scale
+	local baseX, baseY = x, y
+	for attempt = 0, 7 do
+		local cx = Util.clamp(baseX + attempt * 28, 0, math.max(0, vp.X - rw))
+		local cy = Util.clamp(baseY + attempt * 28, 0, math.max(0, vp.Y - rh))
+		local hit = false
+		for _, other in ipairs(Sable.Windows or {}) do
+			if other ~= self and other._alive and other.root and other.root.Visible then
+				local opos = other.root.Position
+				local oS = other.scale or 1
+				if rectsOverlap(cx, cy, rw, rh, opos.X.Offset, opos.Y.Offset, other.designW * oS, other.designH * oS, 0) then
+					hit = true
+					break
+				end
+			end
+		end
+		x, y = cx, cy
+		if not hit then
+			break
+		end
+	end
+	root.Position = UDim2.fromOffset(math.floor(x + 0.5), math.floor(y + 0.5))
 	self:_ClampPosition()
 
 	-- ── layers (siblings of root on the ScreenGui) ───────────────────────────
@@ -456,17 +510,18 @@ function Window.new(cfg)
 	Creator.New("UISizeConstraint", { MinSize = Vector2.new(34, 18), Parent = versionChip })
 	self.versionChip = versionChip
 
+	local controlH = self.touch and 36 or 28
 	local rightBox = Creator.New("Frame", {
 		Name = "Actions",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -10, 0, HEADER_H / 2),
-		Size = UDim2.new(0, 0, 0, 28),
+		Size = UDim2.new(0, 0, 0, controlH),
 		AutomaticSize = Enum.AutomaticSize.X,
 		ZIndex = 4,
 		Parent = header,
 	})
-	Creator.list(rightBox, true, 8, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
+	Creator.list(rightBox, true, self.touch and 6 or 8, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
 	self.rightBox = rightBox
 
 	-- search button
@@ -475,7 +530,7 @@ function Window.new(cfg)
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.fromOffset(178, 28),
+		Size = UDim2.fromOffset(178, controlH),
 		LayoutOrder = 10,
 		BorderSizePixel = 0,
 		ZIndex = 5,
@@ -547,7 +602,7 @@ function Window.new(cfg)
 	local seg = Creator.New("Frame", {
 		Name = "Profiles",
 		BackgroundTransparency = 0,
-		Size = UDim2.new(0, 0, 0, 28),
+		Size = UDim2.new(0, 0, 0, controlH - 4),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 20,
 		ZIndex = 5,
@@ -566,7 +621,7 @@ function Window.new(cfg)
 			Text = "",
 			AutoButtonColor = false,
 			Selectable = false,
-			Size = UDim2.fromOffset(28, 28),
+			Size = UDim2.fromOffset(controlH, controlH),
 			LayoutOrder = order,
 			BorderSizePixel = 0,
 			BackgroundTransparency = 1,
@@ -872,12 +927,13 @@ function Window.new(cfg)
 	self.statusBar = status
 
 	-- ── resize handle ────────────────────────────────────────────────────────
+	local resizeSize = self.touch and 32 or 18
 	local resize = Creator.New("TextButton", {
 		Name = "Resize",
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.fromOffset(18, 18),
+		Size = UDim2.fromOffset(resizeSize, resizeSize),
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, 0, 1, 0),
 		BackgroundTransparency = 1,
@@ -888,7 +944,7 @@ function Window.new(cfg)
 	local grip = Creator.icon(resize, "grip-vertical", 12, "text3", {
 		Rotation = -45,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -9, 1, -9),
+		Position = UDim2.new(1, -math.floor(resizeSize / 2), 1, -math.floor(resizeSize / 2)),
 		ZIndex = 9,
 	})
 	resize.MouseEnter:Connect(function()
@@ -909,12 +965,13 @@ function Window.new(cfg)
 	self.resizeHandle = resize
 
 	-- ── floating pill (shown while minimized) ────────────────────────────────
+	local pillH = self.touch and 46 or 36
 	local pill = Creator.New("TextButton", {
 		Name = "Pill",
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.fromOffset(176, 36),
+		Size = UDim2.fromOffset(self.touch and 196 or 176, pillH),
 		Position = UDim2.fromOffset(24, 24),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
@@ -928,7 +985,7 @@ function Window.new(cfg)
 	Creator.New("Frame", {
 		Name = "Dot",
 		Size = UDim2.fromOffset(7, 7),
-		Position = UDim2.fromOffset(13, 15),
+		Position = UDim2.fromOffset(13, math.floor((pillH - 7) / 2)),
 		Rotation = 45,
 		BorderSizePixel = 0,
 		ZIndex = 13,
@@ -954,7 +1011,7 @@ function Window.new(cfg)
 		Name = "Key",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -10, 0.5, 0),
-		Size = UDim2.fromOffset(36, 18),
+		Size = UDim2.fromOffset(self.touch and 42 or 36, self.touch and 24 or 18),
 		Font = Enum.Font.Code,
 		TextSize = 9,
 		Text = Util.keyLabel(self.toggleKey),
@@ -966,7 +1023,7 @@ function Window.new(cfg)
 	})
 	Creator.corner(pillKey, 4)
 	Creator.stroke(pillKey, 1, "line", "lineT")
-	Creator.New("UISizeConstraint", { MinSize = Vector2.new(26, 18), Parent = pillKey })
+	Creator.New("UISizeConstraint", { MinSize = Vector2.new(26, self.touch and 24 or 18), Parent = pillKey })
 	local pillMoved = false
 	pill.InputBegan:Connect(function(input)
 		local t = input.UserInputType
@@ -1043,6 +1100,49 @@ function Window.new(cfg)
 		end
 	end))
 
+	-- Keep the window on-screen when the viewport changes (rotation, mobile resize).
+	do
+		local camera = workspace.CurrentCamera
+		if camera then
+			pcall(function()
+				self:Track(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+					if self._alive then
+						self:_OnViewportChanged()
+					end
+				end))
+			end)
+		end
+		pcall(function()
+			self:Track(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+				if not self._alive then
+					return
+				end
+				local cam = workspace.CurrentCamera
+				if cam then
+					pcall(function()
+						self:Track(cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+							if self._alive then
+								self:_OnViewportChanged()
+							end
+						end))
+					end)
+				end
+			end))
+		end)
+	end
+
+	-- Mobile soft keyboard: shift the window so the focused input stays visible.
+	if self.touch and UIS.TextBoxFocused and UIS.TextBoxFocusReleased then
+		pcall(function()
+			self:Track(UIS.TextBoxFocused:Connect(function(box)
+				self:_OnTextBoxFocused(box)
+			end))
+			self:Track(UIS.TextBoxFocusReleased:Connect(function(box)
+				self:_OnTextBoxFocusReleased(box)
+			end))
+		end)
+	end
+
 	self:_RegisterBuiltins()
 	self:_StartSampler()
 
@@ -1088,6 +1188,143 @@ end
 
 function Window:SaveSettingsKey(key, value)
 	self:MarkSetting(key, value)
+end
+
+-- Effective scale: shrinks the window to fit the viewport without changing userScale,
+-- so phones/landscape screens stay usable while the saved preference is preserved.
+function Window:_ComputeEffectiveScale()
+	local user = tonumber(self.userScale) or tonumber(self.scale) or 1
+	local vp = viewportSize()
+	local maxW = math.max(1, vp.X - FIT_MARGIN)
+	local maxH = math.max(1, vp.Y - FIT_MARGIN)
+	local fit = math.min(1, maxW / math.max(1, self.designW), maxH / math.max(1, self.designH))
+	local value = Util.clamp(user * fit, math.min(MIN_FIT_SCALE, user), user)
+	return math.floor(value * 100 + 0.5) / 100
+end
+
+function Window:_OnViewportChanged()
+	if not self._alive or not self.root then
+		return
+	end
+	self:_RestoreKeyboardShift()
+	local newScale = self:_ComputeEffectiveScale()
+	if math.abs(newScale - (self.scale or 1)) > 0.001 then
+		self.scale = newScale
+		if self.scaleObj then
+			self.scaleObj.Scale = newScale
+		end
+		if self.notifyScale then
+			self.notifyScale.Scale = newScale
+		end
+		if self._popover then
+			self:ClosePopover()
+		end
+		if self.tooltip then
+			self.tooltip:Hide()
+		end
+	end
+	self:_ClampPosition()
+	self:_UpdateDragArea()
+end
+
+function Window:_Raise()
+	if not self._alive or not self.gui then
+		return
+	end
+	local top = 999
+	for _, w in ipairs(Sable.Windows or {}) do
+		if w ~= self and w._alive and w.gui then
+			local ok, order = pcall(function()
+				return w.gui.DisplayOrder
+			end)
+			if ok and type(order) == "number" and order > top then
+				top = order
+			end
+		end
+	end
+	local ok, mine = pcall(function()
+		return self.gui.DisplayOrder
+	end)
+	if ok and type(mine) == "number" and mine > top then
+		return
+	end
+	pcall(function()
+		self.gui.DisplayOrder = top + 1
+	end)
+end
+
+function Window:_IsInsideRoot(inst)
+	local node = inst
+	for _ = 1, 16 do
+		if node == nil or node == self.root then
+			return node == self.root
+		end
+		local ok, parent = pcall(function()
+			return node.Parent
+		end)
+		if not ok then
+			return false
+		end
+		node = parent
+	end
+	return false
+end
+
+function Window:_RestoreKeyboardShift()
+	local rec = self._kbShift
+	if not rec then
+		return
+	end
+	self._kbShift = nil
+	if self._alive and self.root then
+		self.root.Position = UDim2.fromOffset(rec.x, rec.y)
+		self:_UpdateNotifyPlacement()
+	end
+end
+
+function Window:_OnTextBoxFocused(box)
+	if not self._alive or not self.root or not self.root.Visible then
+		return
+	end
+	if self._kbShift or not self:_IsInsideRoot(box) then
+		return
+	end
+	local okPos, absPos = pcall(function()
+		return box.AbsolutePosition
+	end)
+	local okSize, absSize = pcall(function()
+		return box.AbsoluteSize
+	end)
+	if not okPos or not absPos then
+		return
+	end
+	local vp = viewportSize()
+	local s = self.scale or 1
+	local boxBottom = absPos.Y + ((okSize and absSize and absSize.Y) or (26 * s))
+	-- Assume the soft keyboard covers the bottom half of the screen; keep the input above it.
+	local safeBottom = math.floor(vp.Y * 0.45)
+	if boxBottom <= safeBottom then
+		return
+	end
+	local pos = self.root.Position
+	local startX, startY = pos.X.Offset, pos.Y.Offset
+	local targetY = Util.clamp(startY - math.ceil(boxBottom - safeBottom), 8, math.max(0, vp.Y - self.designH * s))
+	if targetY >= startY then
+		return
+	end
+	self._kbShift = { x = startX, y = startY }
+	self.root.Position = UDim2.fromOffset(startX, targetY)
+	self:_UpdateNotifyPlacement()
+end
+
+function Window:_OnTextBoxFocusReleased(box)
+	if not self._kbShift then
+		return
+	end
+	if box ~= nil and not self:_IsInsideRoot(box) then
+		return
+	end
+	self:_RestoreKeyboardShift()
 end
 
 function Window:_ClampPosition()
@@ -1184,6 +1421,8 @@ function Window:_BeginDrag(input)
 	if self.capturing then
 		return
 	end
+	-- Keep the dragged position authoritative if the soft keyboard was open.
+	self._kbShift = nil
 	local startInput = input.Position
 	local start = self.root.Position
 	local startX, startY = start.X.Offset, start.Y.Offset
@@ -1286,14 +1525,15 @@ function Window:_UpdateResponsive()
 
 	-- header search collapses to an icon
 	local compactHeader = self.designW < HEADER_BREAK
+	local controlH = self.touch and 36 or 28
 	if compactHeader then
-		self.searchBtn.Size = UDim2.fromOffset(28, 28)
+		self.searchBtn.Size = UDim2.fromOffset(controlH, controlH)
 		self.searchLabel.Visible = false
 		self.searchChip.Visible = false
 		self.searchIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 		self.searchIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	else
-		self.searchBtn.Size = UDim2.fromOffset(178, 28)
+		self.searchBtn.Size = UDim2.fromOffset(178, controlH)
 		self.searchLabel.Visible = true
 		self.searchChip.Visible = true
 		self.searchIcon.Position = UDim2.new(0, 9, 0.5, 0)
@@ -1331,7 +1571,7 @@ function Window:_BuildNavItem(tab)
 		AutoButtonColor = false,
 		Selectable = false,
 		-- nav has 8px left/right UIPadding, which does not shrink scale-sized children
-		Size = UDim2.new(1, -16, 0, 34),
+		Size = UDim2.new(1, -16, 0, self.touch and 42 or 34),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		LayoutOrder = #self.tabs,
@@ -1732,7 +1972,8 @@ end
 function Window:RefreshDeps()
 	local visibleChanged = false
 	for _, el in ipairs(self.elements) do
-		if el.alive then
+		-- Static rows cannot change on a flag update; skipping them keeps 200+ element hubs cheap.
+		if el.alive and el._dynamic then
 			local changed = el:Evaluate()
 			if changed then
 				visibleChanged = true
@@ -2267,20 +2508,22 @@ function Window:SetDensity(name)
 end
 
 function Window:SetScale(value)
-	value = Util.clamp(tonumber(value) or self.scale, 0.75, 1.25)
-	self.scale = value
-	self:MarkSetting("scale", value)
+	local user = Util.clamp(tonumber(value) or self.userScale or self.scale, 0.75, 1.25)
+	self.userScale = user
+	self:MarkSetting("scale", user)
 	if self._scaleTween then
 		pcall(function()
 			self._scaleTween:Cancel()
 		end)
 		self._scaleTween = nil
 	end
+	local effective = self:_ComputeEffectiveScale()
+	self.scale = effective
 	if self.scaleObj then
-		self.scaleObj.Scale = value
+		self.scaleObj.Scale = effective
 	end
 	if self.notifyScale then
-		self.notifyScale.Scale = value
+		self.notifyScale.Scale = effective
 	end
 	self:_UpdateNotifyPlacement()
 	if self._popover then
@@ -2291,7 +2534,7 @@ function Window:SetScale(value)
 	end
 	self:_ClampPosition()
 	self:_UpdateDragArea()
-	return value
+	return effective
 end
 
 function Window:SetAcrylic(enabled)
@@ -2357,6 +2600,7 @@ function Window:Minimize()
 	if not self._alive or self.minimized then
 		return
 	end
+	self:_RestoreKeyboardShift()
 	self:_DismissTransient()
 	self.minimized = true
 	self.closed = false
@@ -2377,6 +2621,7 @@ function Window:Close()
 	end
 	self.closed = true
 	self.minimized = true
+	self._kbShift = nil
 	self:_DismissTransient()
 	self:Destroy()
 end
@@ -2393,6 +2638,7 @@ function Window:Restore()
 		self.pill.Visible = false
 	end
 	self:_ClampPosition()
+	self:_Raise()
 end
 
 -- Toggle-key / pill behaviour: hides a visible window, restores a minimized one, ignores a dead one.
@@ -2510,6 +2756,18 @@ function Window:_OnInputBegan(input, gameProcessed)
 	if not self._alive then
 		return
 	end
+	-- Clicking/tapping inside a visible window brings it above other Sable windows.
+	if self.root and self.root.Visible then
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			local pos = input.Position
+			local s = self.scale or 1
+			local rx, ry = self.root.Position.X.Offset, self.root.Position.Y.Offset
+			if pos.X >= rx and pos.X <= rx + self.designW * s and pos.Y >= ry and pos.Y <= ry + self.designH * s then
+				self:_Raise()
+			end
+		end
+	end
 	if self.capturing then
 		self:_HandleCapture(input)
 		return
@@ -2528,6 +2786,16 @@ function Window:_OnInputBegan(input, gameProcessed)
 	end
 
 	local isKeyboard = input.UserInputType == Enum.UserInputType.Keyboard
+
+	-- Ctrl+K works even while a TextBox is focused (the input would otherwise swallow it),
+	-- so the command palette is always one shortcut away.
+	if isKeyboard and not self.closed and input.KeyCode == Enum.KeyCode.K then
+		local ctrl = UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl)
+		if ctrl and (not gameProcessed or UIS:GetFocusedTextBox() ~= nil) then
+			self:TogglePalette()
+			return
+		end
+	end
 
 	if isKeyboard and input.KeyCode == Enum.KeyCode.Escape then
 		if self._popover then

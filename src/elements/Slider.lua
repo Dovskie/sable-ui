@@ -28,9 +28,12 @@ function Slider.new(win, section, cfg)
 	local suffix = cfg.Suffix or ""
 	local width = tonumber(cfg.Width) or 132
 
+	local trackH = win.touch and 30 or 20
+	local knobSize = win.touch and 16 or 13
+
 	local holder = Creator.New("Frame", {
 		Name = "Track",
-		Size = UDim2.fromOffset(width, 20),
+		Size = UDim2.fromOffset(width, trackH),
 		BackgroundTransparency = 1,
 		LayoutOrder = 10,
 		Parent = el.Control,
@@ -56,7 +59,7 @@ function Slider.new(win, section, cfg)
 
 	local knob = Creator.New("Frame", {
 		Name = "Knob",
-		Size = UDim2.fromOffset(13, 13),
+		Size = UDim2.fromOffset(knobSize, knobSize),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		BorderSizePixel = 0,

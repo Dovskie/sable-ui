@@ -59,7 +59,24 @@ function Popover.show(win, anchor, width, height, onClose)
 	x = Util.clamp(x, 8, math.max(8, viewport.X - rw - 8))
 	panel.Position = UDim2.fromOffset(x, y)
 
-	win._popover = { panel = panel, anchor = anchor, onClose = onClose }
+	local state = { panel = panel, anchor = anchor, onClose = onClose }
+	win._popover = state
+
+	-- Keep the popover anchored to its row: close it when the active tab scrolls so it
+	-- never floats detached over other rows.
+	local tab = win.activeTab
+	if tab and tab.Scroll and tab.Scroll.GetPropertyChangedSignal then
+		local ok, conn = pcall(function()
+			return tab.Scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+				if win._popover == state then
+					Popover.close(win)
+				end
+			end)
+		end)
+		if ok and conn then
+			state.scrollConn = conn
+		end
+	end
 	return panel
 end
 
@@ -69,6 +86,12 @@ function Popover.close(win)
 		return
 	end
 	win._popover = nil
+	if current.scrollConn then
+		pcall(function()
+			current.scrollConn:Disconnect()
+		end)
+		current.scrollConn = nil
+	end
 	if current.panel then
 		pcall(function()
 			current.panel:Destroy()

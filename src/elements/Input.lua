@@ -36,6 +36,7 @@ function Input.new(win, section, cfg)
 	local numeric = cfg.Numeric == true
 	local pattern = cfg.Pattern
 	local width = tonumber(cfg.Width) or 130
+	local boxH = win.touch and 32 or 26
 	local updating = false
 
 	local box = Creator.New("TextBox", {
@@ -48,7 +49,7 @@ function Input.new(win, section, cfg)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.None,
-		Size = UDim2.new(0, width, 0, 26),
+		Size = UDim2.new(0, width, 0, boxH),
 		LayoutOrder = 20,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,

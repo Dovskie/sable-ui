@@ -13,12 +13,18 @@ function Toggle.new(win, section, cfg)
 	cfg.__type = "Toggle"
 	local el = Element.new(win, section, cfg, { icon = "toggle-right" })
 
+	-- Bigger switch and thumb on touch devices for a comfortable tap target.
+	local sw = win.touch and 44 or 34
+	local sh = win.touch and 26 or 19
+	local thumbSize = win.touch and 20 or 15
+	local onX = sw - thumbSize - 2
+
 	local track = Creator.New("TextButton", {
 		Name = "Switch",
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.fromOffset(34, 19),
+		Size = UDim2.fromOffset(sw, sh),
 		BackgroundColor3 = Theme.Token("trackOff"),
 		BorderSizePixel = 0,
 		LayoutOrder = 20,
@@ -35,7 +41,7 @@ function Toggle.new(win, section, cfg)
 
 	local thumb = Creator.New("Frame", {
 		Name = "Thumb",
-		Size = UDim2.fromOffset(15, 15),
+		Size = UDim2.fromOffset(thumbSize, thumbSize),
 		Position = UDim2.new(0, 2, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = Theme.Token("thumbOff"),
@@ -54,7 +60,7 @@ function Toggle.new(win, section, cfg)
 		else
 			thumb.BackgroundColor3 = Theme.Token("knob")
 		end
-		Util.tween(thumb, 0.14, { Position = UDim2.new(0, on and 17 or 2, 0.5, 0) })
+		Util.tween(thumb, 0.14, { Position = UDim2.new(0, on and onX or 2, 0.5, 0) })
 	end
 
 	el:Track(Theme.Changed:Connect(function()

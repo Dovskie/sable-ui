@@ -28,6 +28,8 @@ function Element.new(win, section, cfg, opts)
 	self.locked = false
 	self.manualVisible = nil
 	self.manualLocked = nil
+	-- Only rows with predicates/dependencies need re-evaluation on unrelated flag changes.
+	self._dynamic = cfg.DependsOn ~= nil or type(cfg.Visible) == "function" or type(cfg.Locked) == "function"
 	self.changed = Util.Signal.new()
 	self._conns = {}
 	self.elementIcon = opts.icon or Icons.types[self.type] or "square"

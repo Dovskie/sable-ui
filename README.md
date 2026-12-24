@@ -1,11 +1,17 @@
 # SABLE — Roblox UI library (Luau)
 
+[![CI](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml)
+
 Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.0.0.
 
 - Design spec: `design/README.md` · mockup: `design/sable-mockup.html`
 - Feature research / roadmap: `design/FEATURE-RESEARCH.md`
-- Single-file bundle: `dist/Sable.lua` (28 source modules, ~254 KB)
-- Runnable demo: `examples/Showcase.lua`
+- Single-file bundle: `dist/Sable.lua` (28 source modules, ~270 KB)
+- Runnable demo: `examples/Showcase.lua` (full feature tour)
+- Realistic hub example: `examples/Hub.lua` (players, combat, movement, visuals, profiles)
+- Stress scene: `examples/Stress.lua` (240 generated elements with live benchmark timings)
+- API type definitions: `Sable.d.luau`
+- Changelog: `CHANGELOG.md` (v1.0.0)
 
 ## Quick start
 
@@ -82,6 +88,10 @@ Every element with a `Flag` is indexed by the command palette and auto-saved/loa
 
 - `Minimize()` (the `—` button) hides the window and leaves a floating pill; the toggle key, pill click, `Ctrl+K` and `Ctrl+1..9` bring it back.
 - `Close()` (the `×` button) is a real close, not a hide: it saves pending config changes and destroys the window and everything it owns (GUI, layers, toasts, palette, dialog, connections, keybinds, binds). The toggle key and window shortcuts then do nothing and the instance cannot be restored; create a new one with `Sable:Window(cfg)` if needed. `Destroy()` does the same teardown without the close flag, and `Minimize()` is the hide you can bring back.
+
+- Multi-window: creating a second window cascades it away from visible windows, gives it a higher `DisplayOrder`, and clicking/tapping a window raises it above the others. Each window owns its own ScreenGui, config folder and layers.
+- Mobile/touch: on touch-only devices (`UserInputService.TouchEnabled and not KeyboardEnabled`) header buttons, section headers, switches, sliders, inputs, swatches, buttons, keycaps, nav rows, pills and the resize handle are enlarged for fingers. The effective scale shrinks to fit small/rotated viewports while the saved user scale (`win.userScale`) is preserved; bounds re-clamp on viewport changes. Focusing a TextBox shifts the window above the soft keyboard and restores it on blur. Mobile and desktop share the per-game settings/config folder.
+- Quality of life: `Ctrl+K` also works while a TextBox is focused; dropdown and colorpicker popovers close when the active tab scrolls; command-palette search caches its entries per open; static rows are skipped during dependency refreshes.
 
 Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Esc` closes the topmost layer (dialog → palette → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
 
@@ -252,6 +262,8 @@ Mounted as the last tab on every window (unless no window):
 | F-08 | Search → jump to element + flash highlight | `Window:JumpToElement`, `Element:Highlight` |
 | F-09 | Per-game namespace `Sable/<Game>_<PlaceId>/configs/*.json` | `src/systems/Config.lua`, `Settings.lua` |
 | F-10 | Live status bar: executor, game, FPS, ping, active config, save state | `src/Window.lua` sampler |
+| Mobile | Touch targets, fit-to-viewport scale, keyboard shift, rotation clamp, shared settings | `src/Window.lua`, `src/elements/*` |
+| QoL | Ctrl+K in TextBox, scroll closes popovers, multi-window cascade/raise, static-row refresh skip | `src/Window.lua`, `src/overlay/Popover.lua` |
 
 ## Project layout
 
@@ -267,7 +279,11 @@ src/
   Init.lua    public entry points, built-in Sable tab
 build/build.js      concatenates modules in load order → dist/Sable.lua
 dist/Sable.lua      single-file bundle for loadstring(game:HttpGet(...))()
-examples/Showcase.lua
+examples/           Showcase.lua, Hub.lua, Stress.lua
+tools/              check.js (Lua 5.1 parser), smoke.js + smoke.lua (fengari tests)
+Sable.d.luau        public API type definitions (Luau)
+CHANGELOG.md        release notes
+.github/workflows/  ci.yml (syntax + smoke + bundle drift check)
 design/             README.md, FEATURE-RESEARCH.md, sable-mockup.html
 ```
 
@@ -276,15 +292,20 @@ Each source module is a chunk that assumes `local Sable = {}` and finishes with 
 ## Build and checks
 
 ```sh
-node build/build.js          # → dist/Sable.lua
+node build/build.js                           # → dist/Sable.lua
+cd tools && npm ci                            # once, installs luaparse + fengari
+node tools/check.js src dist/Sable.lua examples   # Lua 5.1 syntax check
+node tools/smoke.js                           # pure-Lua unit smoke tests
 ```
+
+The same steps run in GitHub Actions (`.github/workflows/ci.yml`) on every push and pull request, plus a bundle-drift check (`node build/build.js` must leave `dist/Sable.lua` unchanged).
 
 Validation performed during development:
 
-- `luaparse` (Lua 5.1 mode) parsed all 28 source modules, `dist/Sable.lua` and `examples/Showcase.lua` without errors.
+- `luaparse` (Lua 5.1 mode) parsed all 28 source modules, `dist/Sable.lua`, `examples/Showcase.lua`, `examples/Hub.lua` and `examples/Stress.lua` without errors (32/32 files).
 - Pure-Lua modules (`Util`, `Json`, `Config`) ran under `fengari` with Roblox API stubs: base64 round-trips (binary 0–255), fuzzy ranking, combo parsing/matching, JSON encode/decode (escapes, surrogate pairs, exponents, malformed input, depth guard), config save/load/flush, share-code export/decode/preview/apply, wrong-type skipping, legacy v1 migration and profile path sanitization — 116 assertions passing.
 
-Not verified: live rendering inside the Roblox client (Instance tree, fonts, image asset ids, `BlurEffect` availability) has not been exercised here; the unit smoke tests do not cover UI construction.
+Not verified: live rendering inside the Roblox client (Instance tree, fonts, image asset ids, `BlurEffect` availability) and touch-device interaction have not been exercised here; the unit smoke tests do not cover UI construction. Run `examples/Stress.lua` in an executor to see live timings for 240 elements on your device.
 
 ## Credits
 

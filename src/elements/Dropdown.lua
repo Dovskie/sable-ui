@@ -15,6 +15,8 @@ function Dropdown.new(win, section, cfg)
 	cfg.__type = "Dropdown"
 	local el = Element.new(win, section, cfg, { icon = "chevrons-up-down" })
 
+	local rowH = win.touch and 34 or ROW_H
+	local ctrlH = win.touch and 32 or 26
 	local multi = cfg.Multi == true
 	local options = {}
 	local selected
@@ -58,7 +60,7 @@ function Dropdown.new(win, section, cfg)
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(0, 100, 0, 26),
+		Size = UDim2.new(0, 100, 0, ctrlH),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 20,
 		BorderSizePixel = 0,
@@ -68,7 +70,7 @@ function Dropdown.new(win, section, cfg)
 	Creator.corner(anchor, 6)
 	Creator.pad(anchor, 0, 7, 0, 8)
 	Creator.stroke(anchor, 1, "line", "lineT")
-	Creator.New("UISizeConstraint", { MinSize = Vector2.new(100, 26), MaxSize = Vector2.new(220, 26), Parent = anchor })
+	Creator.New("UISizeConstraint", { MinSize = Vector2.new(100, ctrlH), MaxSize = Vector2.new(220, ctrlH), Parent = anchor })
 	Creator.list(anchor, true, 6, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 
 	Creator.icon(anchor, "chevrons-up-down", 11, "text3", { LayoutOrder = 1 })
@@ -165,7 +167,7 @@ function Dropdown.new(win, section, cfg)
 					AutoButtonColor = false,
 					Selectable = false,
 					-- list has 3px left/right UIPadding; UIPadding does not shrink scale-sized children
-					Size = UDim2.new(1, -6, 0, ROW_H),
+					Size = UDim2.new(1, -6, 0, rowH),
 					BackgroundTransparency = active and 0.88 or 1,
 					BackgroundColor3 = Theme.Token("accent"),
 					BorderSizePixel = 0,
@@ -225,7 +227,7 @@ function Dropdown.new(win, section, cfg)
 				Font = Enum.Font.Gotham,
 				TextSize = 11,
 				Text = "No results",
-				Size = UDim2.new(1, -6, 0, ROW_H),
+				Size = UDim2.new(1, -6, 0, rowH),
 				TextXAlignment = Enum.TextXAlignment.Center,
 				Theme = { TextColor3 = "text3" },
 				LayoutOrder = 1,
@@ -244,7 +246,7 @@ function Dropdown.new(win, section, cfg)
 		end
 		local panelW = 180
 		local rows = math.min(math.max(#options, 1), 7)
-		local listH = rows * ROW_H + 6
+		local listH = rows * rowH + 6
 		local searchH = searchable and 36 or 0
 		local footerH = multi and 30 or 0
 		local panelH = searchH + listH + footerH

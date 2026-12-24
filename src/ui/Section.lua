@@ -19,6 +19,7 @@ function Section.new(tab, title, opts)
 	self.title = tostring(title or "Section")
 	self.elements = {}
 	self.collapsed = opts.Collapsed == true
+	local headerH = win.touch and 38 or HEADER_H
 
 	local frame = Creator.New("Frame", {
 		Name = "Section:" .. self.title,
@@ -36,7 +37,7 @@ function Section.new(tab, title, opts)
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(1, 0, 0, HEADER_H),
+		Size = UDim2.new(1, 0, 0, headerH),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Parent = frame,
@@ -45,7 +46,7 @@ function Section.new(tab, title, opts)
 
 	local label = Creator.New("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(4, 9),
+		Position = UDim2.fromOffset(4, math.floor((headerH - 16) / 2)),
 		Size = UDim2.new(1, -32, 0, 16),
 		Font = Enum.Font.GothamMedium,
 		TextSize = 10,
@@ -68,7 +69,7 @@ function Section.new(tab, title, opts)
 	local body = Creator.New("Frame", {
 		Name = "Body",
 		Size = UDim2.new(1, 0, 0, 0),
-		Position = UDim2.fromOffset(0, HEADER_H),
+		Position = UDim2.fromOffset(0, headerH),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -142,7 +143,14 @@ function Section:UpdateVisibility()
 	if not self.Frame or not self.Frame.Parent then
 		return
 	end
-	self.Frame.Visible = self:VisibleCount() > 0
+	local anyVisible = false
+	for _, el in ipairs(self.elements) do
+		if el.alive and el.visible then
+			anyVisible = true
+			break
+		end
+	end
+	self.Frame.Visible = anyVisible
 end
 
 function Section:SetTitle(text)

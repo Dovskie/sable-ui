@@ -36,12 +36,13 @@ function Button.new(win, section, cfg)
 	el.loading = false
 	local hovered = false
 
+	local btnH = win.touch and 34 or 26
 	local btn = Creator.New("TextButton", {
 		Name = "Button",
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(0, 0, 0, 26),
+		Size = UDim2.new(0, 0, 0, btnH),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 20,
 		BorderSizePixel = 0,
@@ -50,7 +51,7 @@ function Button.new(win, section, cfg)
 	Creator.corner(btn, 6)
 	Creator.pad(btn, 0, 11, 0, 11)
 	Creator.New("UISizeConstraint", {
-		MinSize = Vector2.new(44, 26),
+		MinSize = Vector2.new(44, btnH),
 		Parent = btn,
 	})
 	Creator.list(btn, true, 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)

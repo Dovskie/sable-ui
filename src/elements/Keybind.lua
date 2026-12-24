@@ -10,16 +10,19 @@ local Keybind = {}
 
 local handles = setmetatable({}, { __mode = "k" })
 
-function Keybind.makeKeycap(parent, layoutOrder)
+function Keybind.makeKeycap(parent, layoutOrder, win)
+	local touch = win ~= nil and win.touch == true
+	local h = touch and 30 or 24
+	local minW = touch and 36 or 30
 	local btn = Creator.New("TextButton", {
 		Name = "Keycap",
 		Text = "—",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(0, 30, 0, 24),
+		Size = UDim2.new(0, minW, 0, h),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Font = Enum.Font.Code,
-		TextSize = 10,
+		TextSize = touch and 11 or 10,
 		BorderSizePixel = 0,
 		LayoutOrder = layoutOrder or 10,
 		Theme = { BackgroundColor3 = "inset", TextColor3 = "text2" },
@@ -29,8 +32,8 @@ function Keybind.makeKeycap(parent, layoutOrder)
 	Creator.pad(btn, 0, 6, 0, 6)
 	Creator.stroke(btn, 1, "line", "lineT")
 	Creator.New("UISizeConstraint", {
-		MinSize = Vector2.new(30, 24),
-		MaxSize = Vector2.new(160, 24),
+		MinSize = Vector2.new(minW, h),
+		MaxSize = Vector2.new(160, h),
 		Parent = btn,
 	})
 	return btn
@@ -60,7 +63,7 @@ end
 -- opts = { mode = "Toggle"|"Hold"|"Always", onState = function(state), onKeyChanged = function(key), layoutOrder = number }
 function Keybind.attach(win, el, initialKey, opts)
 	opts = opts or {}
-	local btn = opts.button or Keybind.makeKeycap(el.Control, opts.layoutOrder or 10)
+	local btn = opts.button or Keybind.makeKeycap(el.Control, opts.layoutOrder or 10, win)
 	local handle = {
 		win = win,
 		el = el,

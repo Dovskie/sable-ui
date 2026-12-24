@@ -42,6 +42,7 @@ function Palette.new(win)
 		entries = {},
 		rows = {},
 		index = 1,
+		allEntries = nil,
 	}, Palette)
 end
 
@@ -107,7 +108,8 @@ function Palette:Collect()
 end
 
 function Palette:Compute(query)
-	local all = self:Collect()
+	-- Collect once per open; on 200+ elements this avoids rebuilding the index on every keystroke.
+	local all = self.allEntries or self:Collect()
 	local q = string.lower(string.match(query or "", "^%s*(.-)%s*$") or "")
 	if q == "" then
 		return all
@@ -666,6 +668,7 @@ function Palette:Open()
 	end
 	self.open = true
 	self.query = ""
+	self.allEntries = self:Collect()
 	if self.input then
 		self.input.Text = ""
 	end
@@ -687,6 +690,7 @@ function Palette:Close()
 	self.rows = {}
 	self.entries = {}
 	self.index = 1
+	self.allEntries = nil
 	if overlay then
 		pcall(function()
 			overlay:Destroy()

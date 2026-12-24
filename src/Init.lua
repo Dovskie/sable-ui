@@ -141,7 +141,7 @@ function Sable.BuildBuiltinTab(win)
 		Min = 0.75,
 		Max = 1.25,
 		Step = 0.05,
-		Default = win.scale,
+		Default = win.userScale or win.scale,
 		Suffix = "×",
 		Width = 110,
 		Flag = "__sable_scale",

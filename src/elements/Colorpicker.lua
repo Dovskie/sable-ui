@@ -27,12 +27,13 @@ function Colorpicker.new(win, section, cfg)
 	local ui = nil
 
 	-- ── anchor ───────────────────────────────────────────────────────────────
+	local ctrlH = win.touch and 32 or 26
 	local anchor = Creator.New("TextButton", {
 		Name = "Swatch",
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		Size = UDim2.new(0, 60, 0, 26),
+		Size = UDim2.new(0, 60, 0, ctrlH),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 20,
 		BorderSizePixel = 0,
@@ -296,7 +297,7 @@ function Colorpicker.new(win, section, cfg)
 			Font = Enum.Font.Code,
 			TextSize = 10,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.fromOffset(96, 26),
+			Size = UDim2.fromOffset(96, ctrlH),
 			Position = UDim2.fromOffset(10, HEX_Y),
 			BorderSizePixel = 0,
 			Theme = { BackgroundColor3 = "inset", TextColor3 = "text" },
@@ -314,7 +315,7 @@ function Colorpicker.new(win, section, cfg)
 			TextXAlignment = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -10, 0, HEX_Y),
-			Size = UDim2.fromOffset(70, 26),
+			Size = UDim2.fromOffset(70, ctrlH),
 			Theme = { TextColor3 = "text3" },
 			Parent = panel,
 		})

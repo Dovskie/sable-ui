@@ -1,5 +1,5 @@
 -- Sable · systems/Settings.lua
--- Per-game UI state: theme, scale, window position/size, last tab, minimize state, autoload.
+-- Per-game UI state: theme, scale, window position/size, last tab, autoload.
 
 local Util = Sable.Util
 local Json = Sable.Json
@@ -18,7 +18,6 @@ local DEFAULTS = {
 	autoload = true,
 	lastProfile = nil,
 	lastTab = nil,
-	minimized = false,
 	x = nil,
 	y = nil,
 	w = nil,
@@ -79,9 +78,7 @@ function Settings:Load()
 	if type(decoded.lastTab) == "string" then
 		data.lastTab = decoded.lastTab
 	end
-	if type(decoded.minimized) == "boolean" then
-		data.minimized = decoded.minimized
-	end
+	-- "minimized" from older settings files is intentionally ignored: a window always starts visible.
 	for _, key in ipairs({ "x", "y", "w", "h" }) do
 		if isFiniteNumber(decoded[key]) then
 			data[key] = decoded[key]

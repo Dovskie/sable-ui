@@ -13,6 +13,7 @@ local Palette = {}
 Palette.__index = Palette
 
 local PANEL_W = 480
+-- The palette layer begins under the header so the header controls stay clickable.
 local TOP = 52
 local INPUT_H = 46
 local ROW_H = 36
@@ -161,9 +162,12 @@ function Palette:Build()
 		return
 	end
 
+	-- Starts below the header: the scrim must not cover the search, minimize or
+	-- close buttons, so clicking close while the palette is open still hides the window.
 	local layer = Creator.New("Frame", {
 		Name = "PaletteLayer",
-		Size = UDim2.new(1, 0, 1, 0),
+		Position = UDim2.new(0, 0, 0, TOP),
+		Size = UDim2.new(1, 0, 1, -TOP),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 30,
@@ -190,7 +194,7 @@ function Palette:Build()
 	local panel = Creator.New("Frame", {
 		Name = "Palette",
 		Size = UDim2.fromOffset(PANEL_W, INPUT_H + LIST_PAD * 2 + ROW_H + FOOTER_H),
-		Position = UDim2.fromOffset(math.max(0, (designW - PANEL_W) / 2), TOP),
+		Position = UDim2.fromOffset(math.max(0, (designW - PANEL_W) / 2), 0),
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Active = true,

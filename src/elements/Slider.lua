@@ -135,10 +135,13 @@ function Slider.new(win, section, cfg)
 		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
 			return
 		end
+		-- Freeze the track geometry at press time. A callback can resize the whole
+		-- window (e.g. the UI scale slider), which moves and scales this track under
+		-- the cursor; re-reading it on every move makes the value chase itself.
+		local startX = holder.AbsolutePosition.X
+		local startW = math.max(holder.AbsoluteSize.X, 1)
 		local function applyInput(i)
-			local abs = holder.AbsolutePosition
-			local w = holder.AbsoluteSize.X
-			local frac = Util.clamp((i.Position.X - abs.X) / math.max(w, 1), 0, 1)
+			local frac = Util.clamp((i.Position.X - startX) / startW, 0, 1)
 			el:Set(min + (max - min) * frac)
 		end
 		applyInput(input)

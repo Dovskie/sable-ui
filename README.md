@@ -156,7 +156,7 @@ win:Dialog({
 })
 ```
 
-- Toasts stack top-right (max 4 visible, rest queued behind a "+N more" pill), pause on hover, and show a progress line for timed toasts.
+- Toasts stack top-right (max 4 visible, rest queued behind a "+N more" pill), pause on hover, and show a progress line for timed toasts. If the window would cover the stack, it moves to another free corner, or tucks just below the window header when the window fills the screen, so header controls are never blocked. Windows always start visible; hiding or minimizing is session-only.
 - The palette (`Ctrl+K`) fuzzily searches flagged elements, tabs and `AddCommand` actions. `↑/↓` or `Tab/Shift+Tab` navigate, `Enter` activates (toggle / jump / run), `←/→` step sliders (Shift ×10), `Esc` closes.
 - Dropdowns and the color picker open anchored popovers; `Esc` or an outside click closes them.
 

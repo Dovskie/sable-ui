@@ -304,10 +304,11 @@ function Window.new(cfg)
 		end
 	end)
 
+	-- UIScale grows a GuiObject from its top-left, so the layer is top-left anchored
+	-- and _UpdateNotifyPlacement() picks a corner that leaves the window usable.
 	local notifyLayer = Creator.New("Frame", {
 		Name = "NotifyLayer",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14 - math.floor(NOTIFY_W * (self.scale - 1) + 0.5), 0, 14),
+		Position = UDim2.fromOffset(0, 14),
 		Size = UDim2.new(0, NOTIFY_W, 1, -28),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -344,6 +345,7 @@ function Window.new(cfg)
 	self.tooltip = Sable.Tooltip.new(self)
 	self.notify = Sable.Notify.new(self)
 	self.palette = Sable.Palette.new(self)
+	self:_UpdateNotifyPlacement()
 
 	-- ── header ───────────────────────────────────────────────────────────────
 	local titleText = tostring(cfg.Title or "Sable")
@@ -530,7 +532,7 @@ function Window.new(cfg)
 		Theme:Apply(searchLabel)
 	end)
 	searchBtn.MouseButton1Click:Connect(function()
-		self:OpenPalette()
+		self:TogglePalette()
 	end)
 	if self.tooltip then
 		self.tooltip:Attach(searchBtn, "Command palette · Ctrl+K")
@@ -1099,6 +1101,71 @@ function Window:_ClampPosition()
 	local x = Util.clamp(pos.X.Offset, 0, math.max(0, vp.X - rw))
 	local y = Util.clamp(pos.Y.Offset, 0, math.max(0, vp.Y - rh))
 	self.root.Position = UDim2.fromOffset(math.floor(x + 0.5), math.floor(y + 0.5))
+	self:_UpdateNotifyPlacement()
+end
+
+local NOTIFY_MARGIN = 14
+
+-- Positions the toast stack so it does not sit on top of the window. It prefers the
+-- screen's top-right corner, falls back to the other corners, and when the window
+-- covers every corner it tucks the stack inside the window just below the header,
+-- leaving the header controls (search, minimize, close, drag) reachable.
+function Window:_UpdateNotifyPlacement()
+	local layer = self.notifyLayer
+	if not layer then
+		return
+	end
+	local vp = viewportSize()
+	local s = self.scale or 1
+	local tw = NOTIFY_W * s
+	local margin = NOTIFY_MARGIN
+
+	local count = (self.notify and #self.notify.visible) or 0
+	if count < 1 then
+		count = 1
+	end
+	local th = (count * 84 + (count - 1) * 8) * s
+	if self.notify and self.notify.footer and self.notify.footer.Visible then
+		th = th + 20 * s
+	end
+	th = math.min(th, math.max(0, vp.Y - margin * 2))
+
+	local hasWindow = self.root ~= nil and self.root.Visible == true
+	local wx, wy = 0, 0
+	local ww, wh = self.designW * s, self.designH * s
+	if hasWindow then
+		wx = self.root.Position.X.Offset
+		wy = self.root.Position.Y.Offset
+	end
+
+	local candidates = {
+		{ vp.X - margin - tw, margin },
+		{ vp.X - margin - tw, vp.Y - margin - th },
+		{ margin, margin },
+		{ margin, vp.Y - margin - th },
+	}
+	local chosen = nil
+	if not hasWindow then
+		chosen = candidates[1]
+	else
+		local pad = 2
+		for _, c in ipairs(candidates) do
+			local hit = c[1] < wx + ww + pad and c[1] + tw > wx - pad and c[2] < wy + wh + pad and c[2] + th > wy - pad
+			if not hit then
+				chosen = c
+				break
+			end
+		end
+		if not chosen then
+			local x = wx + ww - 10 * s - tw
+			local y = wy + HEADER_H * s + 8 * s
+			chosen = {
+				Util.clamp(x, margin, math.max(margin, vp.X - margin - tw)),
+				Util.clamp(y, margin, math.max(margin, vp.Y - margin - th)),
+			}
+		end
+	end
+	layer.Position = UDim2.fromOffset(math.floor(chosen[1] + 0.5), math.floor(chosen[2] + 0.5))
 end
 
 function Window:SaveBounds()
@@ -1128,6 +1195,7 @@ function Window:_BeginDrag(input)
 		local nx = Util.clamp(startX + delta.X, 0, math.max(0, vp.X - rw))
 		local ny = Util.clamp(startY + delta.Y, 0, math.max(0, vp.Y - rh))
 		self.root.Position = UDim2.fromOffset(math.floor(nx + 0.5), math.floor(ny + 0.5))
+		self:_UpdateNotifyPlacement()
 	end, function()
 		self:SaveBounds()
 	end)
@@ -1236,6 +1304,7 @@ function Window:_UpdateResponsive()
 
 	self:RepaintNav()
 	self:_UpdateDragArea()
+	self:_UpdateNotifyPlacement()
 end
 
 function Window:_OnThemeChanged()
@@ -2203,10 +2272,7 @@ function Window:SetScale(value)
 	if self.notifyScale then
 		self.notifyScale.Scale = value
 	end
-	if self.notifyLayer then
-		-- keep the toast stack flush with the right screen edge while it scales about its top-left
-		self.notifyLayer.Position = UDim2.new(1, -14 - math.floor(NOTIFY_W * (value - 1) + 0.5), 0, 14)
-	end
+	self:_UpdateNotifyPlacement()
 	if self._popover then
 		self:ClosePopover()
 	end
@@ -2286,7 +2352,7 @@ function Window:Minimize()
 	if self.pill then
 		self.pill.Visible = true
 	end
-	self:MarkSetting("minimized", true)
+	self:_UpdateNotifyPlacement()
 end
 
 function Window:Close()
@@ -2300,7 +2366,7 @@ function Window:Close()
 	if self.pill then
 		self.pill.Visible = false
 	end
-	self:MarkSetting("minimized", true)
+	self:_UpdateNotifyPlacement()
 end
 
 function Window:Restore()
@@ -2314,7 +2380,6 @@ function Window:Restore()
 		self.pill.Visible = false
 	end
 	self:_ClampPosition()
-	self:MarkSetting("minimized", false)
 end
 
 function Window:Toggle()
@@ -2551,10 +2616,6 @@ function Window:_DeferredInit(cfg)
 			self._ready = true
 			self.config.ready = true
 			self:ReportError("autoload", errAuto)
-		end
-
-		if self.settings:Get("minimized") == true and self.root.Visible then
-			self:Minimize()
 		end
 	end)
 end

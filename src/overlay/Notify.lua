@@ -70,6 +70,10 @@ function Notify:RefreshFooter()
 	local n = #self.queue
 	self.footer.Visible = n > 0
 	self.footer.Text = n > 0 and ("+" .. tostring(n) .. " more") or ""
+	local win = self.win
+	if win and win._UpdateNotifyPlacement then
+		win:_UpdateNotifyPlacement()
+	end
 end
 
 function Notify:_schedule(record)

@@ -1,17 +1,45 @@
-# SABLE — Roblox UI library (Luau)
+<p align="center">
+  <img src="docs/assets/hero.png" alt="Sable — Graphite surfaces. One amber signal." width="100%">
+</p>
 
-[![CI](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml"><img src="https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/version-1.2.0-FF8A3D?style=flat-square" alt="v1.2.0">
+  <img src="https://img.shields.io/badge/Luau-Lua%205.1%20parseable-9BA1AB?style=flat-square" alt="Luau">
+  <img src="https://img.shields.io/badge/bundle-31%20modules%20%C2%B7%20341%20KB-9BA1AB?style=flat-square" alt="31 modules · 341 KB">
+  <img src="https://img.shields.io/badge/smoke%20tests-175%20passing-4ADE9B?style=flat-square" alt="175 smoke tests passing">
+</p>
 
-Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.2.0.
+<p align="center">
+  <b>Graphite surfaces. One warm amber signal. Flat hairline-divided rows. A command palette as the primary navigation.</b><br>
+  A complete Roblox UI library in a single drop-in Luau file — 10 elements, configs, overlays, touch support.
+</p>
 
-- Design spec: `design/README.md` · mockup: `design/sable-mockup.html`
-- Feature research / roadmap: `design/FEATURE-RESEARCH.md`
-- Single-file bundle: `dist/Sable.lua` (31 source modules, ~341 KB)
-- Runnable demo: `examples/Showcase.lua` (full feature tour)
-- Realistic hub example: `examples/Hub.lua` (players, combat, movement, visuals, profiles)
-- Stress scene: `examples/Stress.lua` (240 generated elements with live benchmark timings)
-- API type definitions: `Sable.d.luau`
-- Changelog: `CHANGELOG.md` (v1.2.0)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#elements">Elements</a> ·
+  <a href="#overlays">Overlays</a> ·
+  <a href="#configs-and-persistence">Configs</a> ·
+  <a href="#feature-checklist">Features</a>
+</p>
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/window.png" alt="Sable window — Dashboard tab"><br><sub><b>Window shell</b> — 720×480 default, sidebar rail, status bar, live FPS/ping/config.</sub></td>
+    <td width="50%"><img src="docs/assets/palette.png" alt="Sable command palette"><br><sub><b>Command palette</b> (<code>Ctrl+K</code>) — fuzzy search across elements, tabs and actions.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/overlays.png" alt="Sable overlays — toasts and dropdown"><br><sub><b>Overlays</b> — stacked toasts with progress, anchored dropdown popover.</sub></td>
+    <td width="50%"><img src="docs/assets/components.png" alt="Sable component sheet"><br><sub><b>Components</b> — buttons, toggles, keybinds, sliders, color picker, palette, type scale.</sub></td>
+  </tr>
+</table>
+
+> Rendered from the design mockup (`design/sable-mockup.html`) with `node design/make-shots.js` — regenerate the images any time the mockup changes.
 
 ## Quick start
 
@@ -49,6 +77,17 @@ farm:Button({ Title = "Teleport", Style = "primary", Icon = "zap", Callback = fu
 Or, from an executor workspace with `readfile`: `loadstring(readfile("dist/Sable.lua"))()`.
 
 Every element with a `Flag` is indexed by the command palette and auto-saved/loaded by the config store.
+
+### Repository map
+
+| | |
+|---|---|
+| **Design spec** | `design/README.md` · mockup: `design/sable-mockup.html` |
+| **Roadmap** | `design/FEATURE-RESEARCH.md` |
+| **Bundle** | `dist/Sable.lua` (31 source modules, ~341 KB) |
+| **Demos** | `examples/Showcase.lua` (full tour) · `examples/Hub.lua` (realistic hub) · `examples/Stress.lua` (240 elements benchmark) |
+| **Types** | `Sable.d.luau` |
+| **Changelog** | `CHANGELOG.md` (v1.2.0) |
 
 ## Window options and methods
 
@@ -95,16 +134,15 @@ Every element with a `Flag` is indexed by the command palette and auto-saved/loa
 
 - `Minimize()` (the `—` button) hides the window and leaves a floating pill; the toggle key, pill click, `Ctrl+K` and `Ctrl+1..9` bring it back.
 - `Close()` (the `×` button) is a real close, not a hide: it saves pending config changes and destroys the window and everything it owns (GUI, layers, toasts, palette, dialog, connections, keybinds, binds). The toggle key and window shortcuts then do nothing and the instance cannot be restored; create a new one with `Sable:Window(cfg)` if needed. `Destroy()` does the same teardown without the close flag, and `Minimize()` is the hide you can bring back.
-
 - Multi-window: creating a second window cascades it away from visible windows, gives it a higher `DisplayOrder`, and clicking/tapping a window raises it above the others. Each window owns its own ScreenGui, config folder and layers.
 - Mobile/touch: on touch-only devices (`UserInputService.TouchEnabled and not KeyboardEnabled`) header buttons, section headers, switches, sliders, inputs, swatches, buttons, keycaps, nav rows, pills and the resize handle are enlarged for fingers. The effective scale shrinks to fit small/rotated viewports while the saved user scale (`win.userScale`) is preserved; bounds re-clamp on viewport changes. Focusing a TextBox shifts the window above the soft keyboard and restores it on blur. Mobile and desktop share the per-game settings/config folder.
 - Quality of life: `Ctrl+K` also works while a TextBox is focused; dropdown and colorpicker popovers close when the active tab scrolls; command-palette search caches its entries per open; static rows are skipped during dependency refreshes.
 
 Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Ctrl+Shift+N` notification center, `Esc` closes the topmost layer (dialog → palette → context menu → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Reset current tab, Reset all to defaults, Notification center, Clear notification history, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
 
-Batch A interactions (v1.1.0): keybinds that share a key with another live, unlocked element show an amber `!` badge and a "Also bound to …" tooltip; click a slider's value pill to type an exact number (clamped and stepped, `Enter` commits, `Esc` cancels); dragging a slider shows a value bubble that follows the thumb; profile reload / switch and share-code import show how many values change (and a short `Label: old → new` diff) before applying; pending config is flushed before `Players.LocalPlayer.OnTeleport`; **Reset tab** / **Reset all** live in the built-in Configs section and palette.
+**Batch A interactions (v1.1.0):** keybinds that share a key with another live, unlocked element show an amber `!` badge and a "Also bound to …" tooltip; click a slider's value pill to type an exact number (clamped and stepped, `Enter` commits, `Esc` cancels); dragging a slider shows a value bubble that follows the thumb; profile reload / switch and share-code import show how many values change (and a short `Label: old → new` diff) before applying; pending config is flushed before `Players.LocalPlayer.OnTeleport`; **Reset tab** / **Reset all** live in the built-in Configs section and palette.
 
-Batch B interactions (v1.2.0): dropdowns accept group headers and nested groups, and `Multi` dropdowns accept `MaxSelected` (or `Max`) to cap selections — the popover shows `count/max`, dims unselected rows at the limit, has a Clear button and a limit-aware Select all; every toast is kept in a 50-entry history behind the status-bar bell (unread badge, click an entry to re-show it, Clear to empty); right-click an element row (or long-press for 0.5 s on touch) for **Reset to default**, **Copy flag** and **Reveal in tab**, with keyboard `↑/↓/Enter/Esc` support.
+**Batch B interactions (v1.2.0):** dropdowns accept group headers and nested groups, and `Multi` dropdowns accept `MaxSelected` (or `Max`) to cap selections — the popover shows `count/max`, dims unselected rows at the limit, has a Clear button and a limit-aware Select all; every toast is kept in a 50-entry history behind the status-bar bell (unread badge, click an entry to re-show it, Clear to empty); right-click an element row (or long-press for 0.5 s on touch) for **Reset to default**, **Copy flag** and **Reveal in tab**, with keyboard `↑/↓/Enter/Esc` support.
 
 `Sable` entry points: `Sable.Version`, `Sable:AddIcon(name, assetId)`, `Sable:GetWindows()`, `Sable:Unload()`, `Sable.NotifyOnError`, plus the pure helper modules `Sable.OptionList` and `Sable.NotifyHistory`.
 
@@ -220,7 +258,7 @@ Sable/
 | `cfg:Export(name?)` | `"sable://…"` or nil, err |
 | `cfg:Preview(code)` | `{ name, count, total, changed, changes, payload }` or nil, err |
 | `cfg:DiffFlags(flags)` / `cfg:DiffProfile(name?)` | `{ changed, matched, unmapped, total?, name?, items = { { flag, label, tab, section, from, to }, … } }` |
-| `cfg.FormatChanges(items, limit?)` | short `• Label: old → new` lines for dialogs |
+| `cfg:FormatChanges(items, limit?)` | short `• Label: old → new` lines for dialogs |
 | `cfg:Apply(code, { Save = bool, Name = str })` | `ok, applied, skipped, name \| false, err` |
 | `cfg:Snapshot()`, `cfg:CountMatches(flags)` | raw flag table + count |
 | `Config.Decode(code)`, `Config.dirFor(folder)`, `Config.FormatChanges(items, limit?)` | static helpers |
@@ -262,7 +300,9 @@ Mounted as the last tab on every window (unless no window):
 - Acrylic: one `BlurEffect` (`Size = 16`) is created parented to `Lighting` and toggled; `win.acrylicSupported` reports whether creation succeeded.
 - Icons: Lucide-style glyphs as `rbxassetid://` ImageLabels (asset ids from the Footagesus/Icons pack). Add or override with `Sable:AddIcon("my-icon", "rbxassetid://123")`; unknown names fall back to a placeholder square. Icon set: `layout-dashboard, swords, sword, eye, terminal, zap, save, layers, palette, …` (full table in `src/core/Icons.lua`).
 
-## Feature checklist (v1.2 = Tier 0 + F-01…F-10 + Batch A: F-11, F-12, F-16, F-20, F-23, F-25 + Batch B: F-13, F-14, F-15)
+## Feature checklist
+
+**v1.2 = Tier 0 + F-01…F-10 + Batch A (F-11, F-12, F-16, F-20, F-23, F-25) + Batch B (F-13, F-14, F-15)**
 
 | ID | Feature | Where |
 |---|---|---|
@@ -310,7 +350,8 @@ tools/              check.js (Lua 5.1 parser), smoke.js + smoke.lua (fengari tes
 Sable.d.luau        public API type definitions (Luau)
 CHANGELOG.md        release notes
 .github/workflows/  ci.yml (syntax + smoke + bundle drift check)
-design/             README.md, FEATURE-RESEARCH.md, sable-mockup.html
+design/             README.md, FEATURE-RESEARCH.md, sable-mockup.html, make-shots.js
+docs/assets/        README screenshots rendered from the mockup
 ```
 
 Each source module is a chunk that assumes `local Sable = {}` and finishes with `Sable.<Name> = <Module>`; `build/build.js` wraps them in one scope and appends `return Sable`. Code is written to the Lua 5.1 grammar subset (no `continue`, `+=`, type annotations, interpolated strings or bitwise operators) so both Lua 5.1 parsers and Luau accept it.
@@ -322,6 +363,7 @@ node build/build.js                           # → dist/Sable.lua
 cd tools && npm ci                            # once, installs luaparse + fengari
 node tools/check.js src dist/Sable.lua examples   # Lua 5.1 syntax check
 node tools/smoke.js                           # pure-Lua unit smoke tests
+node design/make-shots.js                     # re-render docs/assets/*.png (needs Chrome/Edge)
 ```
 
 The same steps run in GitHub Actions (`.github/workflows/ci.yml`) on every push and pull request, plus a bundle-drift check (`node build/build.js` must leave `dist/Sable.lua` unchanged).

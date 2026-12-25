@@ -336,7 +336,7 @@ function Slider.new(win, section, cfg)
 	end
 
 	pill.MouseButton1Click:Connect(function()
-		if el.locked or not el.alive then
+		if el.locked or not el.alive or el:ClickBlocked() then
 			return
 		end
 		beginEdit()

@@ -131,7 +131,7 @@ function Keybind.attach(win, el, initialKey, opts)
 	handles[el] = handle
 
 	btn.MouseButton1Click:Connect(function()
-		if el.locked or not el.alive then
+		if el.locked or not el.alive or el:ClickBlocked() then
 			return
 		end
 		if win.capturing == handle then

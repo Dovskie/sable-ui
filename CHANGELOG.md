@@ -4,6 +4,68 @@ All notable changes to Sable are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-25
+
+Tier 2, Batch B: grouped / limited dropdowns, the notification center and the
+element context menu.
+
+### Added
+
+- **Dropdown grouping + max selected (F-13)** — `Options` now accepts group
+  headers and nested groups in any of these shapes: `{ header = "Combat" }`,
+  `{ Group = "Combat" }`, `{ Label = "Aim", Group = "Combat" }`,
+  `{ group = "Combat", options = { ... } }` or `{ Group = "Combat", Options = { ... } }`,
+  alongside the existing strings and `{ Label, Value, Disabled }` items. Group
+  headers stick out with a muted caption; search matches either the option or its
+  group name (showing the whole group). New `MaxSelected` / `Max` option limits
+  multi-select: unselected rows dim at the limit, `Select all` fills only up to
+  the limit, the summary shows `N/M selected`, and the footer displays `count/max`.
+  Footer also gained a Clear button for multi-select. New
+  `Dropdown:GetMaxSelected()`, `:SetMaxSelected(n)`, `:GetGroups()`; `GetOptions()`
+  items include `disabled` and `group`. `Set`, `SetOptions` and `Deserialize`
+  enforce the limit by trimming overflow in option order. Pure helpers live in
+  `Sable.OptionList`
+  (`normalize`, `visible`, `find`, `count`, `applyLimit`, `selectedMap`, `toggle`,
+  `selectAll`, `isFull`).
+- **Notification center (F-14)** — every toast is recorded in a 50-entry,
+  newest-first history (`Notify` option `History = false` opts out). A bell
+  button in the status bar shows an unread badge (capped at `9+`); clicking it (or
+  `Ctrl+Shift+N`, or the palette command **Notification center**) opens a popover
+  listing kind icon, title, time and content. Clicking an entry re-shows that
+  toast and closes the center; **Clear** empties the history; opening marks
+  everything read. New window API: `win:OpenNotificationCenter()`,
+  `win:ToggleNotificationCenter()`, `win:CloseNotificationCenter()`,
+  `win:NotificationHistory()`, `win:ClearNotificationHistory()`. Pure bounded ring
+  lives in `Sable.NotifyHistory` (`new`, `Add`, `All`, `Count`, `Unread`,
+  `MarkAllRead`, `Find`, `Clear`).
+- **Element context menu (F-15)** — right-click an element row (or long-press it
+  for 0.5 s on touch) to open a compact menu with **Reset to default** (enabled
+  when the element has a captured default and is unlocked), **Copy flag** (copies
+  `el.flag` to the clipboard) and **Reveal in tab** (switches tab, expands the
+  section, scrolls and highlights; reports when the row is hidden). Up/Down +
+  Enter/Space/Esc work from the keyboard; hover highlights rows. The menu opens at
+  the pointer, flips near viewport edges and is rendered through the shared
+  popover layer (`Popover.showAt`). Touch long-press cancels when the finger
+  moves 12 px and suppresses the release click so the control underneath does not
+  toggle. New `win:ShowContextMenu(el, x?, y?)`, `win:CloseContextMenu()`,
+  `win:ClickBlocked()`, `el:ClickBlocked()`, `el:ShowContextMenu(x?, y?)`.
+
+### Changed
+
+- `Popover` refactored around a shared `present` helper; `Popover.showAt(win, x, y, w, h, onClose)`
+  added for pointer-positioned panels. Popovers now flip left/up near the
+  viewport edge and clamp to an 8 px margin.
+- `Window:ShowPopoverAt` and the "Notification center" / "Clear notification
+  history" palette commands added; built-in shortcuts list mentions the bell,
+  `Ctrl+Shift+N` and the element right-click menu.
+- Mobile/touch: the bell button uses the larger touch target, history rows use
+  taller rows, context-menu rows are 36 px tall and long-press opens the menu
+  without needing a right-click. All new click paths are guarded by
+  `ClickBlocked` for the release after a long-press.
+- `Util` smoke tests extended: 175 assertions passing (added `OptionList` and
+  `NotifyHistory` coverage); 35/35 files pass the Lua 5.1 parser (31 source
+  modules, bundle, 3 examples).
+
 ## [1.1.0] - 2026-12-25
 
 Tier 2, Batch A: keybind conflicts, slider exact input and drag bubble, reset to

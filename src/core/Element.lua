@@ -188,6 +188,22 @@ function Element:OnLockChanged(fn)
 	self._onLockChanged = fn
 end
 
+-- True right after a touch long-press opened the context menu, so the release
+-- does not also trigger the control underneath.
+function Element:ClickBlocked()
+	local win = self.win
+	return win ~= nil and win.ClickBlocked ~= nil and win:ClickBlocked() == true
+end
+
+-- Opens the element context menu at screen coordinates (defaults to the row center).
+function Element:ShowContextMenu(x, y)
+	local win = self.win
+	if win and win.ShowContextMenu then
+		return win:ShowContextMenu(self, x, y)
+	end
+	return nil
+end
+
 -- ── defaults & reset (F-20) ──────────────────────────────────────────────────
 
 -- Remembers the value the element was constructed with so Reset() can return to it.

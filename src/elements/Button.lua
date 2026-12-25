@@ -196,6 +196,9 @@ function Button.new(win, section, cfg)
 		paint()
 	end)
 	btn.MouseButton1Click:Connect(function()
+		if el:ClickBlocked() then
+			return
+		end
 		el:Invoke()
 	end)
 

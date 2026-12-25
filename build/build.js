@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 
 const MODULES = [
 	"core/Util",
@@ -16,6 +16,7 @@ const MODULES = [
 	"core/Creator",
 	"core/Element",
 	"lib/Json",
+	"lib/OptionList",
 	"elements/Keybind",
 	"elements/Toggle",
 	"elements/Slider",
@@ -27,7 +28,9 @@ const MODULES = [
 	"elements/Divider",
 	"elements/Tag",
 	"overlay/Popover",
+	"overlay/ContextMenu",
 	"overlay/Tooltip",
+	"overlay/NotifyHistory",
 	"overlay/Notify",
 	"overlay/Dialog",
 	"overlay/Palette",

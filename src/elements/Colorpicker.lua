@@ -407,7 +407,7 @@ function Colorpicker.new(win, section, cfg)
 	end
 
 	anchor.MouseButton1Click:Connect(function()
-		if el.locked or not el.alive then
+		if el.locked or not el.alive or el:ClickBlocked() then
 			return
 		end
 		if win._popover and win._popover.anchor == anchor then

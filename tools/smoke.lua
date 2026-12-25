@@ -111,6 +111,120 @@ local Json = loadSable(__SRC_JSON).Json
 local SableCfg = { Util = Util, Json = Json, ErrorLog = { Push = function() end } }
 local Config = loadWith(__SRC_CONFIG, SableCfg).Config
 
+local OptionList = loadWith(__SRC_OPTIONLIST, { Util = Util }).OptionList
+local NotifyHistory = loadSable(__SRC_NOTIFYHISTORY).NotifyHistory
+
+-- ── OptionList (F-13) ────────────────────────────────────────────────────────
+do
+	local items, options = OptionList.normalize({ "One", "Two", "Three" })
+	check("optionlist plain items", #items == 3 and #options == 3 and items[1].kind == "option" and items[1].value == "One")
+	local copy = {}
+	for k, v in pairs(items[1]) do
+		copy[k] = v
+	end
+	check("optionlist item shape", copy.label == "One" and copy.disabled == false and copy.kind == "option")
+
+	local gItems, gOptions = OptionList.normalize({
+		{ header = "A" },
+		{ Label = "Alpha", Value = "alpha" },
+		{ header = "B" },
+		{ Label = "Beta", Value = "beta", Disabled = true },
+		{ header = "B" },
+		{ Label = "Bravo", Value = "bravo" },
+	})
+	check("optionlist headers", #gItems == 5 and #gOptions == 3, tostring(#gItems) .. "/" .. tostring(#gOptions))
+	check("optionlist header kinds", gItems[1].kind == "header" and gItems[1].label == "A" and gItems[3].kind == "header" and gItems[3].label == "B")
+	check("optionlist dedupe headers", gItems[4].kind == "option" and gItems[4].value == "beta" and gItems[5].value == "bravo")
+	check("optionlist disabled flag", gOptions[2].disabled == true and gOptions[1].disabled == false)
+	check("optionlist group tags", gOptions[1].group == "A" and gOptions[2].group == "B" and gOptions[3].group == "B")
+
+	local nItems, nOptions = OptionList.normalize({
+		{ Group = "Combat", Options = {
+			{ Label = "Aim", Value = "aim" },
+			{ Label = "Silent", Value = "silent", Disabled = true },
+		} },
+		"Plain",
+	})
+	check("optionlist nested groups", #nItems == 4 and #nOptions == 3, tostring(#nItems) .. "/" .. tostring(#nOptions))
+	check("optionlist nested header", nItems[1].kind == "header" and nItems[1].label == "Combat" and nItems[2].group == "Combat")
+	check("optionlist nested plain after group", nItems[4].value == "Plain" and nItems[4].group == "Combat")
+
+	local rawItems = OptionList.normalize({ { group = "Misc", options = { "x", "y" } }, { Group = "Other", Label = "z" } })
+	check("optionlist explicit option group adds header", rawItems[1].kind == "header" and rawItems[1].label == "Misc")
+
+	-- visible(): header kept only when a child is visible; header match shows whole group
+	local vAll = OptionList.visible(nItems, "")
+	check("optionlist visible all", #vAll == #nItems)
+	local vAim = OptionList.visible(nItems, "aim")
+	local labels = {}
+	for _, it in ipairs(vAim) do
+		labels[#labels + 1] = it.kind == "header" and ("#" .. it.label) or it.value
+	end
+	check("optionlist filter child keeps header", #vAim == 2 and labels[1] == "#Combat" and labels[2] == "aim", table.concat(labels, ","))
+	local vGroup = OptionList.visible(nItems, "combat")
+	check("optionlist filter header shows group", #vGroup == 4 and vGroup[1].kind == "header" and vGroup[2].value == "aim" and vGroup[3].value == "silent" and vGroup[4].value == "Plain")
+	local vNone = OptionList.visible(nItems, "zzzz")
+	check("optionlist filter none", #vNone == 0)
+	local vPlain = OptionList.visible(rawItems, "x")
+	check("optionlist filter plain keeps its header", #vPlain == 2 and vPlain[1].kind == "header" and vPlain[2].value == "x")
+
+	-- max selected limit
+	local limOpts = OptionList.normalize({
+		{ Label = "A", Value = "a" },
+		{ Label = "B", Value = "b" },
+		{ Label = "C", Value = "c" },
+		{ Label = "D", Value = "d", Disabled = true },
+	})
+	local limited = OptionList.applyLimit({ c = true, a = true, b = true }, limOpts, 2)
+	check("optionlist applyLimit keeps option order", limited.a == true and limited.b == true and limited.c == nil)
+	local capped = OptionList.applyLimit({ c = true, a = true, d = true }, limOpts, 2)
+	check("optionlist applyLimit skips disabled", capped.a == true and capped.c == true and capped.d == nil)
+	local toggled, changed = OptionList.toggle({ a = true, b = true }, "c", limOpts, 2)
+	check("optionlist toggle blocks at limit", changed == false and toggled.c == nil and toggled.a == true)
+	local off, changedOff = OptionList.toggle({ a = true, b = true }, "a", limOpts, 2)
+	check("optionlist toggle unselect at limit", changedOff == true and off.a == nil and off.b == true)
+	local on, changedOn = OptionList.toggle({ a = true }, "c", limOpts, 2)
+	check("optionlist toggle adds under limit", changedOn == true and on.c == true)
+	local dis, changedDis = OptionList.toggle({ a = true }, "d", limOpts, 2)
+	check("optionlist toggle skips disabled", changedDis == false and dis.d == nil)
+	check("optionlist isFull", OptionList.isFull({ a = true, b = true }, limOpts, 2) == true)
+	check("optionlist isFull no limit", OptionList.isFull({ a = true }, limOpts, nil) == false)
+	local all = OptionList.selectAll({ a = true }, limOpts, 2)
+	check("optionlist selectAll respects limit + disabled", all.a == true and all.b == true and all.c == nil)
+	local allFree = OptionList.selectAll({}, limOpts, nil)
+	check("optionlist selectAll skips disabled", allFree.a == true and allFree.b == true and allFree.c == true and allFree.d == nil)
+	local mapFromList = OptionList.selectedMap({ "a", "c", "a", "nope" }, limOpts, 1)
+	check("optionlist selectedMap list + limit", mapFromList.a == true and mapFromList.c == nil and mapFromList.nope == nil)
+	local mapFromMap = OptionList.selectedMap({ c = true, a = true, b = false, d = true }, limOpts, nil)
+	check("optionlist selectedMap map", mapFromMap.a == true and mapFromMap.c == true and mapFromMap.b == nil and mapFromMap.d == nil)
+	local invalidLimit = OptionList.toggle({}, "a", limOpts, 0)
+	check("optionlist invalid limit ignored", invalidLimit.a == true)
+	check("optionlist count", OptionList.count({ a = true, c = true }, limOpts) == 2)
+	check("optionlist find", OptionList.find(limOpts, "c") ~= nil and OptionList.find(limOpts, "zzz") == nil)
+end
+
+-- ── NotifyHistory (F-14) ─────────────────────────────────────────────────────
+do
+	local h = NotifyHistory.new(3)
+	check("history empty", h:Count() == 0 and h:Unread() == 0)
+	check("history add nil ignored", h:Add(nil) == nil)
+	local e1 = h:Add({ kind = "info", title = "One", content = "first", time = "10:00:00" })
+	local e2 = h:Add({ kind = "success", title = "Two" })
+	local e3 = h:Add({ kind = "error", title = "Three", content = "boom" })
+	local e4 = h:Add({ kind = "warn", title = "Four" })
+	check("history ids increment", e1.id == 1 and e2.id == 2 and e3.id == 3 and e4.id == 4)
+	check("history capped", h:Count() == 3 and h:All()[1].title == "Four" and h:All()[3].title == "Two")
+	check("history newest first finds evicted", h:Find(1) == nil and h:Find(4) ~= nil and h:Find(2) ~= nil)
+	check("history unread", h:Unread() == 3)
+	check("history mark read", h:MarkAllRead() == 3 and h:Unread() == 0 and h:MarkAllRead() == 0)
+	local e5 = h:Add({ kind = "bad", title = "Five", read = true })
+	check("history explicit read", h:Unread() == 0 and e5.read == true and h:Count() == 3)
+	h:Add({ title = "Six", kind = "mystery" })
+	check("history kind passthrough", h:All()[1].kind == "mystery" and h:Unread() == 1)
+	check("history clear", h:Clear() == 3 and h:Count() == 0 and h:Unread() == 0)
+	check("history default max", NotifyHistory.new().max == 50 and NotifyHistory.new(0).max == 1)
+end
+
 -- ── Util: base64 ─────────────────────────────────────────────────────────────
 check("b64 encode", Util.base64Encode("hello world") == "aGVsbG8gd29ybGQ=", Util.base64Encode("hello world"))
 check("b64 empty", Util.base64Encode("") == "", Util.base64Encode(""))

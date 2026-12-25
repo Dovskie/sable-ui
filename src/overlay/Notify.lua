@@ -1,15 +1,37 @@
 -- Sable · overlay/Notify.lua
 -- Toast stack (top-right): kinds info/success/warn/error, progress line, hover-to-pause,
 -- sticky (Duration = nil), action buttons, max 4 visible with the rest queued ("+N more").
+-- Also keeps a 50-entry history for the notification center (F-14).
 
 local Util = Sable.Util
 local Theme = Sable.Theme
 local Creator = Sable.Creator
+local NotifyHistory = Sable.NotifyHistory
 
 local Notify = {}
 Notify.__index = Notify
 
 local MAX_VISIBLE = 4
+local HISTORY_MAX = 50
+local CENTER_W = 304
+local CENTER_HEADER = 40
+local CENTER_LIST_H = 308
+local ENTRY_H = 46
+local ENTRY_HT = 56
+
+local function timeLabel()
+	local ok, text = pcall(function()
+		return os.date("%H:%M:%S")
+	end)
+	if ok and type(text) == "string" then
+		return text
+	end
+	return ""
+end
+
+local function contentOf(opts)
+	return opts.Content or opts.Body or opts.Text
+end
 
 local KINDS = {
 	info = { icon = "info", label = "Notice", color = "accent" },
@@ -41,6 +63,9 @@ function Notify.new(win)
 		seq = 0,
 		conn = nil,
 		footer = nil,
+		history = NotifyHistory.new(HISTORY_MAX),
+		centerOpen = false,
+		centerRefresh = nil,
 	}, Notify)
 
 	local layer = win.layers and win.layers.notify
@@ -365,10 +390,356 @@ function Notify:Show(item)
 	return record.handle
 end
 
+-- ── history + notification center (F-14) ─────────────────────────────────────
+
+function Notify:_historyChanged()
+	local win = self.win
+	if not win then
+		return
+	end
+	if self.centerOpen and self.centerRefresh then
+		self.history:MarkAllRead()
+		self.centerRefresh()
+	end
+	if win._RefreshNotifyBadge then
+		win:_RefreshNotifyBadge()
+	end
+end
+
+function Notify:History()
+	return self.history:All()
+end
+
+function Notify:Unread()
+	return self.history:Unread()
+end
+
+function Notify:MarkAllRead()
+	local n = self.history:MarkAllRead()
+	if self.centerOpen and self.centerRefresh then
+		self.centerRefresh()
+	end
+	if self.win and self.win._RefreshNotifyBadge then
+		self.win:_RefreshNotifyBadge()
+	end
+	return n
+end
+
+function Notify:ClearHistory()
+	local n = self.history:Clear()
+	if self.centerRefresh then
+		self.centerRefresh()
+	end
+	if self.win and self.win._RefreshNotifyBadge then
+		self.win:_RefreshNotifyBadge()
+	end
+	return n
+end
+
+-- Re-shows a history entry as a fresh toast (does not add a second history row).
+function Notify:Reopen(id)
+	local entry = self.history:Find(id)
+	if not entry then
+		return nil
+	end
+	if not entry.read then
+		entry.read = true
+		if self.win and self.win._RefreshNotifyBadge then
+			self.win:_RefreshNotifyBadge()
+		end
+	end
+	local opts = entry.opts
+	if type(opts) ~= "table" then
+		opts = { Kind = entry.kind, Title = entry.title, Content = entry.content }
+	end
+	return self:Show({ opts = opts, kind = entry.kind })
+end
+
+function Notify:IsCenterOpen()
+	return self.centerOpen == true
+end
+
+function Notify:OpenCenter(anchor)
+	local win = self.win
+	if not win or not win._alive or not anchor then
+		return false
+	end
+	if self.centerOpen and win._popover and win._popover.anchor == anchor then
+		return true
+	end
+
+	self.history:MarkAllRead()
+	if win._RefreshNotifyBadge then
+		win:_RefreshNotifyBadge()
+	end
+
+	local touch = win.touch == true
+	local entryH = touch and ENTRY_HT or ENTRY_H
+	local entries = self.history:All()
+	local listH = #entries == 0 and 56 or math.min(#entries * (entryH + 2) + 8, CENTER_LIST_H)
+	local panelH = CENTER_HEADER + listH
+
+	local panel = win:ShowPopover(anchor, CENTER_W, panelH, function()
+		self.centerOpen = false
+		self.centerRefresh = nil
+	end)
+	if not panel then
+		return false
+	end
+	self.centerOpen = true
+
+	-- header
+	local header = Creator.New("Frame", {
+		Name = "Header",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, CENTER_HEADER),
+		ZIndex = 3,
+		Parent = panel,
+	})
+	Creator.icon(header, "bell", 13, "accent", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		ZIndex = 4,
+	})
+	Creator.New("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 32, 0, 0),
+		Size = UDim2.new(1, -110, 1, 0),
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		Text = "Notifications",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 4,
+		Theme = { TextColor3 = "text" },
+		Parent = header,
+	})
+	local clearBtn = Creator.New("TextButton", {
+		Name = "ClearHistory",
+		Text = "Clear",
+		AutoButtonColor = false,
+		Selectable = false,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(56, touch and 28 or 22),
+		Font = Enum.Font.GothamMedium,
+		TextSize = 10,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+		Theme = { TextColor3 = "text3" },
+		Parent = header,
+	})
+	Creator.corner(clearBtn, 5)
+	clearBtn.MouseEnter:Connect(function()
+		if clearBtn.Parent then
+			clearBtn.BackgroundTransparency = 0.92
+			clearBtn.BackgroundColor3 = Theme.Token("raised")
+			clearBtn.TextColor3 = Theme.Token("text")
+		end
+	end)
+	clearBtn.MouseLeave:Connect(function()
+		if clearBtn.Parent then
+			clearBtn.BackgroundTransparency = 1
+			Theme:Apply(clearBtn)
+		end
+	end)
+	Creator.New("Frame", {
+		Name = "Line",
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 1),
+		Position = UDim2.new(0, 0, 1, -1),
+		Theme = { BackgroundColor3 = "lineSoft", BackgroundTransparency = "lineSoftT" },
+		ZIndex = 3,
+		Parent = header,
+	})
+
+	local list = Creator.New("ScrollingFrame", {
+		Name = "History",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 0, 0, CENTER_HEADER),
+		Size = UDim2.new(1, 0, 0, listH),
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Theme.Token("scroll"),
+		ElasticBehavior = Enum.ElasticBehavior.Never,
+		ZIndex = 2,
+		Parent = panel,
+	})
+	Creator.pad(list, 4, 4, 4, 4)
+	Creator.list(list, false, 2)
+
+	local function rebuild()
+		if not list or not list.Parent then
+			return
+		end
+		for _, child in ipairs(list:GetChildren()) do
+			if child:IsA("TextButton") or child:IsA("TextLabel") then
+				child:Destroy()
+			end
+		end
+		local items = self.history:All()
+		if #items == 0 then
+			Creator.New("TextLabel", {
+				BackgroundTransparency = 1,
+				Text = "No notifications yet",
+				Size = UDim2.new(1, -8, 0, 48),
+				Font = Enum.Font.Gotham,
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextYAlignment = Enum.TextYAlignment.Center,
+				Theme = { TextColor3 = "text3" },
+				Parent = list,
+			})
+			return
+		end
+		for i, entry in ipairs(items) do
+			local spec = KINDS[entry.kind] or KINDS.info
+			local hasContent = entry.content ~= nil and entry.content ~= ""
+			local top = hasContent and (touch and 8 or 5) or math.floor((entryH - 16) / 2)
+			local row = Creator.New("TextButton", {
+				Name = "Entry" .. tostring(entry.id),
+				Text = "",
+				AutoButtonColor = false,
+				Selectable = false,
+				Size = UDim2.new(1, -8, 0, entryH),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				LayoutOrder = i,
+				ZIndex = 2,
+				Parent = list,
+			})
+			Creator.corner(row, 6)
+			row.MouseEnter:Connect(function()
+				if row.Parent then
+					row.BackgroundColor3 = Theme.Token("raised")
+					row.BackgroundTransparency = 0.92
+				end
+			end)
+			row.MouseLeave:Connect(function()
+				if row.Parent then
+					row.BackgroundTransparency = 1
+				end
+			end)
+			Creator.icon(row, spec.icon, 13, spec.color, {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 9, 0, top + 8),
+				ZIndex = 3,
+			})
+			Creator.New("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.new(0, 28, 0, top),
+				Size = UDim2.new(1, -28 - 62, 0, 16),
+				Font = Enum.Font.GothamMedium,
+				TextSize = 11,
+				Text = entry.title ~= "" and entry.title or spec.label,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Center,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 3,
+				Theme = { TextColor3 = "text" },
+				Parent = row,
+			})
+			Creator.New("TextLabel", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -8, 0, top),
+				Size = UDim2.new(0, 52, 0, 16),
+				Font = Enum.Font.Code,
+				TextSize = 9,
+				Text = entry.time or "",
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextYAlignment = Enum.TextYAlignment.Center,
+				ZIndex = 3,
+				Theme = { TextColor3 = "text3" },
+				Parent = row,
+			})
+			if hasContent then
+				Creator.New("TextLabel", {
+					BackgroundTransparency = 1,
+					Position = UDim2.new(0, 28, 0, top + 18),
+					Size = UDim2.new(1, -36, 0, 14),
+					Font = Enum.Font.Gotham,
+					TextSize = 10,
+					Text = entry.content,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextYAlignment = Enum.TextYAlignment.Top,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 3,
+					Theme = { TextColor3 = "text3" },
+					Parent = row,
+				})
+			end
+			row.MouseButton1Click:Connect(function()
+				if not win._alive then
+					return
+				end
+				self:Reopen(entry.id)
+				if win._popover and win._popover.anchor == anchor then
+					win:ClosePopover()
+				end
+			end)
+		end
+	end
+
+	clearBtn.MouseButton1Click:Connect(function()
+		if not win._alive then
+			return
+		end
+		self:ClearHistory()
+	end)
+
+	self.centerRefresh = rebuild
+	rebuild()
+	return true
+end
+
+function Notify:CloseCenter()
+	local win = self.win
+	if win and win._popover and self.centerOpen then
+		win:ClosePopover()
+		return
+	end
+	self.centerOpen = false
+	self.centerRefresh = nil
+end
+
+function Notify:ToggleCenter(anchor)
+	local win = self.win
+	if not win or not win._alive then
+		return false
+	end
+	if self.centerOpen and win._popover and win._popover.anchor == anchor then
+		self:CloseCenter()
+		return false
+	end
+	return self:OpenCenter(anchor)
+end
+
 function Notify:Push(opts)
 	opts = opts or {}
 	local kind = normalizeKind(opts.Kind or opts.Type)
 	local item = { opts = opts, kind = kind }
+
+	if opts.History ~= false then
+		local saved = {}
+		for k, v in pairs(opts) do
+			saved[k] = v
+		end
+		local content = contentOf(opts)
+		self.history:Add({
+			kind = kind,
+			title = tostring(opts.Title or KINDS[kind].label),
+			content = content ~= nil and tostring(content) or nil,
+			time = timeLabel(),
+			opts = saved,
+		})
+		self:_historyChanged()
+	end
 
 	if #self.visible >= MAX_VISIBLE then
 		local queued = { item = item, dismissed = false }
@@ -457,6 +828,8 @@ end
 
 function Notify:Destroy()
 	self:Clear()
+	self.centerOpen = false
+	self.centerRefresh = nil
 	if self.footer then
 		pcall(function()
 			self.footer:Destroy()

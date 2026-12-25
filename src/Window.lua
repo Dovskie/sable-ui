@@ -170,6 +170,11 @@ function Window.new(cfg)
 	self._teleportHooked = false
 	self._popover = nil
 	self._dialog = nil
+	self._contextMenu = nil
+	self._ctxPress = nil
+	self._ctxToken = 0
+	self._clickHeld = false
+	self._clickBlockUntil = nil
 	self.hoveredSlider = nil
 	self.railCompact = false
 	self.lastError = nil
@@ -356,7 +361,7 @@ function Window.new(cfg)
 		Parent = gui,
 	})
 	popoverLayer.MouseButton1Click:Connect(function()
-		if self._popover then
+		if self._popover and not self:ClickBlocked() then
 			self:ClosePopover()
 		end
 	end)
@@ -407,7 +412,7 @@ function Window.new(cfg)
 	-- ── header ───────────────────────────────────────────────────────────────
 	local titleText = tostring(cfg.Title or "Sable")
 	local subtitleText = cfg.Subtitle ~= nil and tostring(cfg.Subtitle) or ""
-	local versionText = tostring(cfg.Version or ("v" .. tostring(Sable.Version or "1.1.0")))
+	local versionText = tostring(cfg.Version or ("v" .. tostring(Sable.Version or "1.2.0")))
 	self.subtitleText = subtitleText
 
 	local header = Creator.New("Frame", {
@@ -833,7 +838,7 @@ function Window.new(cfg)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(1, -200, 1, 0),
+		Size = UDim2.new(1, self.touch and -250 or -236, 1, 0),
 		ClipsDescendants = true,
 		ZIndex = 6,
 		Parent = status,
@@ -925,6 +930,74 @@ function Window.new(cfg)
 		ZIndex = 6,
 		Parent = statusRight,
 	})
+	-- notification center bell (F-14): unread badge + popover history
+	local bellSize = self.touch and 28 or 22
+	local bellBtn = Creator.New("TextButton", {
+		Name = "Notifications",
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false,
+		Size = UDim2.fromOffset(bellSize, bellSize),
+		LayoutOrder = 3,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+		Parent = statusRight,
+	})
+	Creator.corner(bellBtn, 5)
+	local bellIcon = Creator.icon(bellBtn, "bell", 13, "text3", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		ZIndex = 8,
+	})
+	local bellBadge = Creator.New("Frame", {
+		Name = "Badge",
+		Visible = false,
+		Size = UDim2.fromOffset(16, 13),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 5, 0, -5),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 9,
+		Theme = { BackgroundColor3 = "accent" },
+		Parent = bellBtn,
+	})
+	Creator.pill(bellBadge)
+	local bellBadgeText = Creator.New("TextLabel", {
+		Name = "Count",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 1, 0),
+		Font = Enum.Font.Code,
+		TextSize = 8,
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 10,
+		Theme = { TextColor3 = "onAccent" },
+		Parent = bellBadge,
+	})
+	bellBtn.MouseEnter:Connect(function()
+		bellBtn.BackgroundTransparency = 0
+		bellBtn.BackgroundColor3 = Theme.Token("raised")
+		bellIcon.ImageColor3 = Theme.Token("text")
+	end)
+	bellBtn.MouseLeave:Connect(function()
+		bellBtn.BackgroundTransparency = 1
+		Theme:Apply(bellIcon)
+	end)
+	bellBtn.MouseButton1Click:Connect(function()
+		if self.notify and self._alive then
+			self.notify:ToggleCenter(bellBtn)
+		end
+	end)
+	if self.tooltip then
+		self.tooltip:Attach(bellBtn, "Notifications · click history to reopen")
+	end
+	self.bellBtn = bellBtn
+	self.bellIcon = bellIcon
+	self.bellBadge = bellBadge
+	self.bellBadgeText = bellBadgeText
+
 	self.profileLabel = profileLabel
 	self.saveLabel = saveLabel
 	self.statusBar = status
@@ -2129,10 +2202,114 @@ function Window:ShowPopover(anchor, width, height, onClose)
 	return Sable.Popover.show(self, anchor, width, height, onClose)
 end
 
+-- Free-positioned popover at viewport coordinates (element context menu).
+function Window:ShowPopoverAt(x, y, width, height, onClose)
+	return Sable.Popover.showAt(self, x, y, width, height, onClose)
+end
+
 function Window:ClosePopover()
 	if self._popover then
 		Sable.Popover.close(self)
 	end
+end
+
+-- ── element context menu (F-15) ──────────────────────────────────────────────
+
+function Window:ShowContextMenu(el, x, y)
+	if not self._alive or self.closed or not el or not el.alive then
+		return nil
+	end
+	if self.root and self.root.Visible == false then
+		return nil
+	end
+	if x == nil or y == nil then
+		x = 0
+		y = 0
+		if el.Frame then
+			local ok, pos, size = pcall(function()
+				return el.Frame.AbsolutePosition, el.Frame.AbsoluteSize
+			end)
+			if ok and pos and size then
+				x = pos.X + math.min(size.X * 0.5, 120)
+				y = pos.Y + math.max(size.Y * 0.5, 12)
+			end
+		end
+	end
+	return Sable.ContextMenu and Sable.ContextMenu.Show(self, el, x, y) or nil
+end
+
+function Window:CloseContextMenu()
+	if Sable.ContextMenu then
+		Sable.ContextMenu.Close(self)
+	end
+end
+
+-- True briefly after a long-press opened the context menu so the release does
+-- not also activate the control underneath.
+function Window:ClickBlocked()
+	if self._clickHeld then
+		return true
+	end
+	return self._clickBlockUntil ~= nil and os.clock() < self._clickBlockUntil
+end
+
+-- ── notification center (F-14) ───────────────────────────────────────────────
+
+function Window:_RefreshNotifyBadge()
+	if not self.bellBadge or not self.bellBadgeText then
+		return
+	end
+	local n = (self.notify and self.notify:Unread()) or 0
+	if n > 0 then
+		self.bellBadge.Visible = true
+		self.bellBadgeText.Text = n > 9 and "9+" or tostring(n)
+	else
+		self.bellBadge.Visible = false
+		self.bellBadgeText.Text = ""
+	end
+end
+
+function Window:OpenNotificationCenter()
+	if not self._alive or not self.notify or not self.bellBtn then
+		return false
+	end
+	if self.root and self.root.Visible == false then
+		self:Restore()
+	end
+	return self.notify:OpenCenter(self.bellBtn)
+end
+
+function Window:CloseNotificationCenter()
+	if self.notify then
+		self.notify:CloseCenter()
+	end
+end
+
+function Window:ToggleNotificationCenter()
+	if not self._alive or not self.notify or not self.bellBtn then
+		return false
+	end
+	if self.closed then
+		return false
+	end
+	if self.root and self.root.Visible == false then
+		self:Restore()
+	end
+	return self.notify:ToggleCenter(self.bellBtn)
+end
+
+function Window:NotificationHistory()
+	if not self.notify then
+		return {}
+	end
+	return self.notify:History()
+end
+
+function Window:ClearNotificationHistory()
+	if not self.notify then
+		return 0
+	end
+	return self.notify:ClearHistory()
 end
 
 function Window:AddCommand(cmd)
@@ -2185,6 +2362,12 @@ function Window:_RegisterBuiltins()
 		end
 		self:SaveNow()
 	end)
+	self:Bind("Ctrl+Shift+N", function()
+		if self.closed then
+			return
+		end
+		self:ToggleNotificationCenter()
+	end)
 	for i = 1, 9 do
 		self:Bind("Ctrl+" .. tostring(i), function()
 			if self.closed then
@@ -2233,6 +2416,25 @@ function Window:_RegisterBuiltins()
 		Keywords = { "factory", "reset", "clear", "restore" },
 		Run = function()
 			self:PromptResetAll()
+		end,
+	})
+	self:AddCommand({
+		Title = "Notification center",
+		Category = "Window",
+		Icon = "bell",
+		Keywords = { "notifications", "history", "toasts", "bell", "alerts" },
+		Run = function()
+			self:ToggleNotificationCenter()
+		end,
+	})
+	self:AddCommand({
+		Title = "Clear notification history",
+		Category = "Window",
+		Icon = "trash-2",
+		Keywords = { "notifications", "clear", "history", "bell" },
+		Run = function()
+			local n = self:ClearNotificationHistory()
+			self:Notify({ Kind = "info", Title = "Notifications cleared", Content = tostring(n) .. " removed from history", Duration = 1.8, Sticky = false, History = false })
 		end,
 	})
 	self:AddCommand({
@@ -2338,6 +2540,9 @@ function Window:OpenPalette()
 	-- A closed window stays closed: Ctrl+K must not resurrect it (only Minimize is hotkey-restorable).
 	if not self._alive or self._dialog or self.closed then
 		return
+	end
+	if self._contextMenu then
+		self:CloseContextMenu()
 	end
 	if self.root.Visible == false then
 		self:Restore()
@@ -2938,6 +3143,9 @@ end
 -- ── window visibility ────────────────────────────────────────────────────────
 
 function Window:_DismissTransient()
+	if self._contextMenu then
+		self:CloseContextMenu()
+	end
 	if self._popover then
 		self:ClosePopover()
 	end
@@ -3224,6 +3432,11 @@ function Window:_OnInputBegan(input, gameProcessed)
 		end
 		return
 	end
+	if self._contextMenu then
+		if self._contextMenu:HandleKey(input) then
+			return
+		end
+	end
 
 	local isKeyboard = input.UserInputType == Enum.UserInputType.Keyboard
 
@@ -3248,6 +3461,9 @@ function Window:_OnInputBegan(input, gameProcessed)
 	end
 
 	if not isKeyboard then
+		if Sable.ContextMenu and Sable.ContextMenu.press(self, input) then
+			return
+		end
 		if gameProcessed or UIS:GetFocusedTextBox() ~= nil then
 			return
 		end
@@ -3279,7 +3495,13 @@ function Window:_OnInputBegan(input, gameProcessed)
 end
 
 function Window:_OnInputEnded(input)
-	if not self._alive or self.capturing then
+	if not self._alive then
+		return
+	end
+	if Sable.ContextMenu then
+		Sable.ContextMenu.release(self, input)
+	end
+	if self.capturing then
 		return
 	end
 	for _, handle in ipairs(self.keyHandles) do
@@ -3458,6 +3680,10 @@ function Window:Destroy()
 		pcall(self._dialog.Close, self._dialog)
 	end
 	self._dialog = nil
+	self._contextMenu = nil
+	self._ctxPress = nil
+	self._clickHeld = false
+	self._clickBlockUntil = nil
 	self._popover = nil
 
 	if self.blur then

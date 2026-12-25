@@ -2,16 +2,16 @@
 
 [![CI](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml)
 
-Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.1.0.
+Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.2.0.
 
 - Design spec: `design/README.md` · mockup: `design/sable-mockup.html`
 - Feature research / roadmap: `design/FEATURE-RESEARCH.md`
-- Single-file bundle: `dist/Sable.lua` (28 source modules, ~270 KB)
+- Single-file bundle: `dist/Sable.lua` (31 source modules, ~341 KB)
 - Runnable demo: `examples/Showcase.lua` (full feature tour)
 - Realistic hub example: `examples/Hub.lua` (players, combat, movement, visuals, profiles)
 - Stress scene: `examples/Stress.lua` (240 generated elements with live benchmark timings)
 - API type definitions: `Sable.d.luau`
-- Changelog: `CHANGELOG.md` (v1.1.0)
+- Changelog: `CHANGELOG.md` (v1.2.0)
 
 ## Quick start
 
@@ -83,6 +83,9 @@ Every element with a `Flag` is indexed by the command palette and auto-saved/loa
 | `win:Configs()` | The `Config` manager (see below) |
 | `win:OpenPalette()` / `:ClosePalette()` / `:TogglePalette()` | Command palette (Ctrl+K) |
 | `win:Notify(opts)` | Push a toast (see below) |
+| `win:OpenNotificationCenter()` / `:ToggleNotificationCenter()` / `:CloseNotificationCenter()` | Bell popover with the 50-entry toast history (Ctrl+Shift+N) |
+| `win:NotificationHistory()` / `:ClearNotificationHistory()` | Read the newest-first history entries / clear them |
+| `win:ShowContextMenu(el, x?, y?)` / `:CloseContextMenu()` | Element context menu at screen coordinates (defaults to the row) |
 | `win:Dialog(opts)` / `win:Confirm(opts)` | Modal dialog with optional input |
 | `win:AddCommand({ Title, Category, Icon, Keywords, Run })` | Add an action to the palette; `Run(win)` |
 | `win:Bind("Ctrl+Shift+R", fn)` | Extra key combo; returns `{ Disconnect }` |
@@ -97,11 +100,13 @@ Every element with a `Flag` is indexed by the command palette and auto-saved/loa
 - Mobile/touch: on touch-only devices (`UserInputService.TouchEnabled and not KeyboardEnabled`) header buttons, section headers, switches, sliders, inputs, swatches, buttons, keycaps, nav rows, pills and the resize handle are enlarged for fingers. The effective scale shrinks to fit small/rotated viewports while the saved user scale (`win.userScale`) is preserved; bounds re-clamp on viewport changes. Focusing a TextBox shifts the window above the soft keyboard and restores it on blur. Mobile and desktop share the per-game settings/config folder.
 - Quality of life: `Ctrl+K` also works while a TextBox is focused; dropdown and colorpicker popovers close when the active tab scrolls; command-palette search caches its entries per open; static rows are skipped during dependency refreshes.
 
-Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Esc` closes the topmost layer (dialog → palette → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Reset current tab, Reset all to defaults, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
+Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Ctrl+Shift+N` notification center, `Esc` closes the topmost layer (dialog → palette → context menu → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Reset current tab, Reset all to defaults, Notification center, Clear notification history, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
 
 Batch A interactions (v1.1.0): keybinds that share a key with another live, unlocked element show an amber `!` badge and a "Also bound to …" tooltip; click a slider's value pill to type an exact number (clamped and stepped, `Enter` commits, `Esc` cancels); dragging a slider shows a value bubble that follows the thumb; profile reload / switch and share-code import show how many values change (and a short `Label: old → new` diff) before applying; pending config is flushed before `Players.LocalPlayer.OnTeleport`; **Reset tab** / **Reset all** live in the built-in Configs section and palette.
 
-`Sable` entry points: `Sable.Version`, `Sable:AddIcon(name, assetId)`, `Sable:GetWindows()`, `Sable:Unload()`, `Sable.NotifyOnError`.
+Batch B interactions (v1.2.0): dropdowns accept group headers and nested groups, and `Multi` dropdowns accept `MaxSelected` (or `Max`) to cap selections — the popover shows `count/max`, dims unselected rows at the limit, has a Clear button and a limit-aware Select all; every toast is kept in a 50-entry history behind the status-bar bell (unread badge, click an entry to re-show it, Clear to empty); right-click an element row (or long-press for 0.5 s on touch) for **Reset to default**, **Copy flag** and **Reveal in tab**, with keyboard `↑/↓/Enter/Esc` support.
+
+`Sable` entry points: `Sable.Version`, `Sable:AddIcon(name, assetId)`, `Sable:GetWindows()`, `Sable:Unload()`, `Sable.NotifyOnError`, plus the pure helper modules `Sable.OptionList` and `Sable.NotifyHistory`.
 
 ## Elements
 
@@ -128,7 +133,7 @@ Methods on elements: `el:Get()`, `el:Set(value, silent)`, `el:Reset(silent, forc
 |---|---|
 | `Toggle` | `Keybind = "F5"` attaches a keycap that flips the toggle |
 | `Slider` | `Min`, `Max`, `Default`, `Step` (or `Rounding` decimals), `Suffix`; methods `Step(delta)`, `Describe()`. Click the value pill to type an exact number; dragging shows a value bubble |
-| `Dropdown` | `Options` (strings or `{ Label, Value, Disabled }`), `Default`, `Multi`, `Searchable`; methods `SetOptions(source)`, `GetOptions()` |
+| `Dropdown` | `Options` (strings, `{ Label, Value, Disabled }`, `{ header = "Group" }` / `{ Group = "Group" }` markers, `{ Label, Group }`, or `{ group, options }` groups), `Default`, `Multi`, `Searchable`, `MaxSelected` / `Max`; methods `SetOptions(source)`, `GetOptions()` (items include `disabled`, `group`), `GetGroups()`, `GetMaxSelected()`, `SetMaxSelected(n)`, `Open()` |
 | `Input` | `Default`, `Placeholder`, `Numeric`, `Pattern`, `Finished` (commit on focus loss), `Width`; `Focus()` |
 | `Keybind` | `Default` key name, `Mode` (`"Toggle"`, `"Hold"`, `"Always"`), `OnState(state)`; `StartCapture()`, `SetMode(mode)`, `GetState()`, `Set({ key, mode })` |
 | `Colorpicker` | `Default` `Color3`, `Transparency = true` adds alpha; `Open()`, `Set(color, silent, alpha)`, `GetTransparency()` |
@@ -176,8 +181,10 @@ win:Dialog({
 ```
 
 - Toasts stack top-right (max 4 visible, rest queued behind a "+N more" pill), pause on hover, and show a progress line for timed toasts. If the window would cover the stack, it moves to another free corner, or tucks just below the window header when the window fills the screen, so header controls are never blocked. Windows always start visible; hiding or minimizing is session-only.
+- Notification center: each toast is also recorded in a bounded 50-entry history (newest first; pass `History = false` to `Notify` to keep a transient toast out of it). The bell in the status bar shows an unread count (`9+` cap). Opening the popover marks everything read; click an entry to re-show that toast, **Clear** to empty the history.
 - The palette (`Ctrl+K`) fuzzily searches flagged elements, tabs and `AddCommand` actions. `↑/↓` or `Tab/Shift+Tab` navigate, `Enter` activates (toggle / jump / run), `←/→` step sliders (Shift ×10), `Esc` closes.
-- Dropdowns and the color picker open anchored popovers; `Esc` or an outside click closes them.
+- Dropdowns and the color picker open anchored popovers; `Esc` or an outside click closes them. Free-positioned panels such as the context menu open at the pointer and flip left/up near viewport edges.
+- Element context menu: right-click a row (or long-press 0.5 s on touch, cancelling if the finger moves 12 px). Actions: **Reset to default** (enabled when a default was captured and the row is unlocked), **Copy flag** (clipboard) and **Reveal in tab** (switch tab, expand section, scroll + highlight). Keyboard: `↑/↓` move, `Enter`/`Space` run, `Esc` closes. The release after a touch long-press is swallowed so the control underneath does not also activate.
 
 ## Configs and persistence
 
@@ -255,7 +262,7 @@ Mounted as the last tab on every window (unless no window):
 - Acrylic: one `BlurEffect` (`Size = 16`) is created parented to `Lighting` and toggled; `win.acrylicSupported` reports whether creation succeeded.
 - Icons: Lucide-style glyphs as `rbxassetid://` ImageLabels (asset ids from the Footagesus/Icons pack). Add or override with `Sable:AddIcon("my-icon", "rbxassetid://123")`; unknown names fall back to a placeholder square. Icon set: `layout-dashboard, swords, sword, eye, terminal, zap, save, layers, palette, …` (full table in `src/core/Icons.lua`).
 
-## Feature checklist (v1.1 = Tier 0 + F-01…F-10 + Batch A: F-11, F-12, F-16, F-20, F-23, F-25)
+## Feature checklist (v1.2 = Tier 0 + F-01…F-10 + Batch A: F-11, F-12, F-16, F-20, F-23, F-25 + Batch B: F-13, F-14, F-15)
 
 | ID | Feature | Where |
 |---|---|---|
@@ -280,15 +287,18 @@ Mounted as the last tab on every window (unless no window):
 | F-20 | Reset tab / Reset all with count preview and confirm dialog; `Element:Reset()` API | `Element:Reset`, `Window:ResetTab/ResetAll/PromptReset*`, `src/Init.lua` |
 | F-23 | Config preview/diff before reload, profile switch and share-code import | `Config:DiffFlags/DiffProfile/FormatChanges/Preview`, `Window:PromptReloadProfile` |
 | F-25 | Flush pending config + settings on `Players.LocalPlayer.OnTeleport` | `Window:_HookTeleport/_FlushBeforeTeleport` |
+| F-13 | Dropdown group headers / nested groups + `MaxSelected` limit, limit-aware Select all, Clear, `count/max` | `src/lib/OptionList.lua`, `src/elements/Dropdown.lua` |
+| F-14 | Notification center: 50-entry history, unread bell badge, reopen entry, Clear, Ctrl+Shift+N, palette commands | `src/overlay/NotifyHistory.lua`, `src/overlay/Notify.lua`, `src/Window.lua` |
+| F-15 | Element context menu: right-click / touch long-press → Reset to default, Copy flag, Reveal in tab; keyboard nav | `src/overlay/ContextMenu.lua`, `src/overlay/Popover.lua`, `src/Window.lua` |
 
 ## Project layout
 
 ```
 src/
   core/       Util, Icons, Theme, Creator, Element
-  lib/        Json
+  lib/        Json, OptionList
   elements/   Keybind, Toggle, Slider, Dropdown, Input, Colorpicker, Button, Paragraph, Divider, Tag
-  overlay/    Popover, Tooltip, Notify, Dialog, Palette
+  overlay/    Popover, ContextMenu, Tooltip, NotifyHistory, Notify, Dialog, Palette
   systems/    ErrorLog, Settings, Config
   ui/         Section, Tab
   Window.lua  window shell, navigation, input routing, status bar, sampler
@@ -318,8 +328,8 @@ The same steps run in GitHub Actions (`.github/workflows/ci.yml`) on every push 
 
 Validation performed during development:
 
-- `luaparse` (Lua 5.1 mode) parsed all 28 source modules, `dist/Sable.lua`, `examples/Showcase.lua`, `examples/Hub.lua` and `examples/Stress.lua` without errors (32/32 files).
-- Pure-Lua modules (`Util`, `Json`, `Config`) ran under `fengari` with Roblox API stubs: base64 round-trips (binary 0–255), fuzzy ranking, combo parsing/matching, JSON encode/decode (escapes, surrogate pairs, exponents, malformed input, depth guard), config save/load/flush, share-code export/decode/preview/apply, wrong-type skipping, legacy v1 migration, profile path sanitization, deep equality, effect-based diffing of legacy payload shapes, diff counts/items, profile diffs and diff formatting — 133 assertions passing.
+- `luaparse` (Lua 5.1 mode) parsed all 31 source modules, `dist/Sable.lua`, `examples/Showcase.lua`, `examples/Hub.lua` and `examples/Stress.lua` without errors (35/35 files).
+- Pure-Lua modules (`Util`, `Json`, `OptionList`, `NotifyHistory`, `Config`) ran under `fengari` with Roblox API stubs: base64 round-trips (binary 0–255), fuzzy ranking, combo parsing/matching, JSON encode/decode (escapes, surrogate pairs, exponents, malformed input, depth guard), option list grouping/filtering/limits, notification history ring/unread/clear, config save/load/flush, share-code export/decode/preview/apply, wrong-type skipping, legacy v1 migration, profile path sanitization, deep equality, effect-based diffing of legacy payload shapes, diff counts/items, profile diffs and diff formatting — 175 assertions passing.
 
 Not verified: live rendering inside the Roblox client (Instance tree, fonts, image asset ids, `BlurEffect` availability) and touch-device interaction have not been exercised here; the unit smoke tests do not cover UI construction. Run `examples/Stress.lua` in an executor to see live timings for 240 elements on your device.
 

@@ -1,5 +1,5 @@
 -- Sable · examples/Showcase.lua
--- Runnable demo of every v1.0 feature: all ten elements, flag dependencies,
+-- Runnable demo of every feature through v1.2: all ten elements, flag dependencies,
 -- visibility/locking, keybinds, palette commands, toasts, dialogs, configs,
 -- share codes, theme controls and the handled error log.
 --
@@ -140,15 +140,21 @@ core:Dropdown({
 
 core:Dropdown({
 	Title = "Targets",
-	Desc = "Multi-select with search",
+	Desc = "Grouped multi-select · max 3",
 	Flag = "Targets",
 	Multi = true,
 	Searchable = true,
+	MaxSelected = 3,
 	Options = {
-		{ Label = "Mobs", Value = "mobs" },
-		{ Label = "NPCs", Value = "npcs" },
-		{ Label = "Bosses", Value = "bosses" },
-		{ Label = "Chests", Value = "chests", Disabled = true },
+		{ group = "Creatures", options = {
+			{ Label = "Mobs", Value = "mobs" },
+			{ Label = "NPCs", Value = "npcs" },
+			{ Label = "Bosses", Value = "bosses" },
+		} },
+		{ group = "Objects", options = {
+			{ Label = "Chests", Value = "chests", Disabled = true },
+			{ Label = "Drops", Value = "drops" },
+		} },
 	},
 	Default = { "mobs", "npcs" },
 	DependsOn = { Enabled = true },

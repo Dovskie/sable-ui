@@ -10,6 +10,8 @@ lualib.luaL_openlibs(L);
 const files = {
 	__SRC_UTIL: "src/core/Util.lua",
 	__SRC_JSON: "src/lib/Json.lua",
+	__SRC_OPTIONLIST: "src/lib/OptionList.lua",
+	__SRC_NOTIFYHISTORY: "src/overlay/NotifyHistory.lua",
 	__SRC_CONFIG: "src/systems/Config.lua",
 };
 for (const [name, rel] of Object.entries(files)) {

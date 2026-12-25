@@ -8,7 +8,7 @@ local ErrorLog = Sable.ErrorLog
 -- Keep the class table: `Sable.Window` below is replaced by the public constructor function.
 local Window = Sable.Window
 
-Sable.Version = "1.1.0"
+Sable.Version = "1.2.0"
 Sable.Windows = Sable.Windows or {}
 Sable.NotifyOnError = true
 Sable.Unloaded = false
@@ -536,9 +536,11 @@ function Sable.BuildBuiltinTab(win)
 		Content = {
 			"Ctrl+K — command palette (fuzzy search, Enter runs, ←/→ adjusts sliders)",
 			"Ctrl+S — save the active profile now",
+			"Ctrl+Shift+N — notification center (or click the bell in the status bar)",
 			"Click a slider value — type an exact number, Enter commits, Esc cancels",
+			"Right-click an element — Reset to default, Copy flag, Reveal in tab (long-press on touch)",
 			"Ctrl+1…9 — switch tab",
-			"Esc — close the palette, dialog or popover",
+			"Esc — close the palette, dialog, menu or popover",
 			"↑ ↓ / Tab / Shift+Tab — move through palette results",
 			"Toggle key — show or hide the window (change it in Interface)",
 		},

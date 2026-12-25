@@ -1,14 +1,29 @@
 -- Sable · elements/Dropdown.lua
--- Single and multi select, filterable, anchored popover.
+-- Single and multi select, filterable, grouped option headers, max-selected cap,
+-- anchored popover.
 
 local Util = Sable.Util
 local Theme = Sable.Theme
 local Creator = Sable.Creator
 local Element = Sable.Element
+local OptionList = Sable.OptionList
 
 local Dropdown = {}
 
 local ROW_H = 28
+local HEADER_H = 22
+
+local function sanitizeLimit(value)
+	local n = tonumber(value)
+	if not n then
+		return nil
+	end
+	n = math.floor(n)
+	if n < 1 then
+		return nil
+	end
+	return n
+end
 
 function Dropdown.new(win, section, cfg)
 	cfg = cfg or {}
@@ -16,42 +31,38 @@ function Dropdown.new(win, section, cfg)
 	local el = Element.new(win, section, cfg, { icon = "chevrons-up-down" })
 
 	local rowH = win.touch and 34 or ROW_H
+	local headerH = win.touch and 26 or HEADER_H
 	local ctrlH = win.touch and 32 or 26
 	local multi = cfg.Multi == true
-	local options = {}
+	local maxSelected = sanitizeLimit(cfg.MaxSelected)
+	if maxSelected == nil then
+		maxSelected = sanitizeLimit(cfg.Max)
+	end
+	local items, options = OptionList.normalize(cfg.Options)
 	local selected
 	local list
 	local currentQuery = ""
-
-	local function normalize(source)
-		local out = {}
-		for _, item in ipairs(source or {}) do
-			if type(item) == "table" then
-				local raw = item.value
-				if raw == nil then
-					raw = item.label or item[1]
-				end
-				out[#out + 1] = {
-					label = tostring(item.label or item[1] or raw or ""),
-					value = tostring(raw or ""),
-					disabled = item.disabled == true or item.Disabled == true,
-				}
-			else
-				out[#out + 1] = { label = tostring(item), value = tostring(item), disabled = false }
-			end
-		end
-		return out
-	end
-
-	options = normalize(cfg.Options)
+	local limitLabel = nil
 
 	local function findOption(value)
-		for _, opt in ipairs(options) do
-			if opt.value == value then
-				return opt
-			end
+		return OptionList.find(options, value)
+	end
+
+	local function selectedCount()
+		if multi then
+			return OptionList.count(selected, options)
 		end
-		return nil
+		return selected ~= nil and 1 or 0
+	end
+
+	local function atLimit(opt)
+		if not multi or not maxSelected then
+			return false
+		end
+		if selected[opt.value] then
+			return false
+		end
+		return selectedCount() >= maxSelected
 	end
 
 	-- ── anchor control ───────────────────────────────────────────────────────
@@ -108,6 +119,9 @@ function Dropdown.new(win, section, cfg)
 			elseif count == 2 then
 				return parts[1] .. ", " .. parts[2]
 			end
+			if maxSelected then
+				return tostring(count) .. "/" .. tostring(maxSelected) .. " selected"
+			end
 			return tostring(count) .. " selected"
 		end
 		local opt = findOption(selected)
@@ -121,6 +135,12 @@ function Dropdown.new(win, section, cfg)
 		return selected == opt.value
 	end
 
+	local function updateLimitLabel()
+		if limitLabel then
+			limitLabel.Text = tostring(selectedCount()) .. "/" .. tostring(maxSelected)
+		end
+	end
+
 	local rebuild
 	local choose
 
@@ -129,12 +149,13 @@ function Dropdown.new(win, section, cfg)
 			return
 		end
 		if multi then
-			if selected[opt.value] then
-				selected[opt.value] = nil
-			else
-				selected[opt.value] = true
+			local nextSelected, changed = OptionList.toggle(selected, opt.value, options, maxSelected)
+			if not changed then
+				return
 			end
+			selected = nextSelected
 			label.Text = summary()
+			updateLimitLabel()
 			rebuild(currentQuery)
 			el:_commit(selected)
 		else
@@ -154,13 +175,32 @@ function Dropdown.new(win, section, cfg)
 				child:Destroy()
 			end
 		end
+		local shownItems = OptionList.visible(items, query)
 		local index = 0
 		local shown = 0
-		for _, opt in ipairs(options) do
-			if query == "" or Util.fuzzy(query, opt.label) ~= nil then
+		for _, entry in ipairs(shownItems) do
+			index = index + 1
+			if entry.kind == "header" then
+				local header = Creator.New("TextLabel", {
+					Name = "Group",
+					BackgroundTransparency = 1,
+					Text = string.upper(entry.label),
+					Font = Enum.Font.GothamMedium,
+					TextSize = 9,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					TextYAlignment = Enum.TextYAlignment.Center,
+					Size = UDim2.new(1, -6, 0, headerH),
+					LayoutOrder = index,
+					Theme = { TextColor3 = "text3" },
+					Parent = list,
+				})
+				Creator.pad(header, 0, 0, 0, 8)
+			else
+				local opt = entry
 				shown = shown + 1
-				index = index + 1
 				local active = isSelected(opt)
+				local blocked = opt.disabled or atLimit(opt)
 				local item = Creator.New("TextButton", {
 					Name = opt.label,
 					Text = "",
@@ -179,7 +219,7 @@ function Dropdown.new(win, section, cfg)
 				local textColor = "text2"
 				if active then
 					textColor = "text"
-				elseif opt.disabled then
+				elseif blocked then
 					textColor = "text3"
 				end
 				Creator.New("TextLabel", {
@@ -201,7 +241,7 @@ function Dropdown.new(win, section, cfg)
 						Position = UDim2.new(1, -8, 0.5, 0),
 					})
 				end
-				if not opt.disabled and not active then
+				if not blocked and not active then
 					item.MouseEnter:Connect(function()
 						if item.Parent then
 							item.BackgroundTransparency = 0.95
@@ -230,7 +270,7 @@ function Dropdown.new(win, section, cfg)
 				Size = UDim2.new(1, -6, 0, rowH),
 				TextXAlignment = Enum.TextXAlignment.Center,
 				Theme = { TextColor3 = "text3" },
-				LayoutOrder = 1,
+				LayoutOrder = index + 1,
 				Parent = list,
 			})
 		end
@@ -242,11 +282,21 @@ function Dropdown.new(win, section, cfg)
 		end
 		local searchable = cfg.Searchable
 		if searchable == nil then
-			searchable = #options > 6
+			searchable = #items > 6
 		end
-		local panelW = 180
-		local rows = math.min(math.max(#options, 1), 7)
-		local listH = rows * rowH + 6
+		local panelW = maxSelected and 196 or 180
+		local contentH = 0
+		for _, entry in ipairs(items) do
+			if entry.kind == "header" then
+				contentH = contentH + headerH
+			else
+				contentH = contentH + rowH
+			end
+		end
+		if contentH < rowH then
+			contentH = rowH
+		end
+		local listH = math.min(contentH, 7 * rowH) + 6
 		local searchH = searchable and 36 or 0
 		local footerH = multi and 30 or 0
 		local panelH = searchH + listH + footerH
@@ -254,6 +304,7 @@ function Dropdown.new(win, section, cfg)
 		local panel = win:ShowPopover(anchor, panelW, panelH, function()
 			caret.Rotation = 0
 			list = nil
+			limitLabel = nil
 		end)
 		if not panel then
 			return
@@ -326,11 +377,14 @@ function Dropdown.new(win, section, cfg)
 				Theme = { BackgroundColor3 = "lineSoft", BackgroundTransparency = "lineSoftT" },
 				Parent = footer,
 			})
+			local clearW = maxSelected and 0.34 or 0.5
+			local allW = maxSelected and 0.36 or 0.5
+			local allX = 1 - allW
 			local clearBtn = Creator.New("TextButton", {
 				Text = "Clear",
 				AutoButtonColor = false,
 				BackgroundTransparency = 1,
-				Size = UDim2.new(0.5, 0, 1, 0),
+				Size = UDim2.new(clearW, 0, 1, 0),
 				Font = Enum.Font.GothamMedium,
 				TextSize = 10,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -338,12 +392,27 @@ function Dropdown.new(win, section, cfg)
 				Parent = footer,
 			})
 			Creator.pad(clearBtn, 0, 0, 0, 10)
+			if maxSelected then
+				limitLabel = Creator.New("TextLabel", {
+					Name = "Limit",
+					BackgroundTransparency = 1,
+					Position = UDim2.new(0.34, 0, 0, 0),
+					Size = UDim2.new(allX - 0.34, 0, 1, 0),
+					Font = Enum.Font.Code,
+					TextSize = 10,
+					Text = tostring(selectedCount()) .. "/" .. tostring(maxSelected),
+					TextXAlignment = Enum.TextXAlignment.Center,
+					TextYAlignment = Enum.TextYAlignment.Center,
+					Theme = { TextColor3 = "text3" },
+					Parent = footer,
+				})
+			end
 			local allBtn = Creator.New("TextButton", {
 				Text = "Select all",
 				AutoButtonColor = false,
 				BackgroundTransparency = 1,
-				Position = UDim2.new(0.5, 0, 0, 0),
-				Size = UDim2.new(0.5, 0, 1, 0),
+				Position = UDim2.new(allX, 0, 0, 0),
+				Size = UDim2.new(allW, 0, 1, 0),
 				Font = Enum.Font.GothamMedium,
 				TextSize = 10,
 				TextXAlignment = Enum.TextXAlignment.Right,
@@ -352,18 +421,22 @@ function Dropdown.new(win, section, cfg)
 			})
 			Creator.pad(allBtn, 0, 10, 0, 0)
 			clearBtn.MouseButton1Click:Connect(function()
+				if el.locked or not el.alive then
+					return
+				end
 				selected = {}
 				label.Text = summary()
+				updateLimitLabel()
 				rebuild(currentQuery)
 				el:_commit(selected)
 			end)
 			allBtn.MouseButton1Click:Connect(function()
-				for _, opt in ipairs(options) do
-					if not opt.disabled then
-						selected[opt.value] = true
-					end
+				if el.locked or not el.alive then
+					return
 				end
+				selected = OptionList.selectAll(selected, options, maxSelected)
 				label.Text = summary()
+				updateLimitLabel()
 				rebuild(currentQuery)
 				el:_commit(selected)
 			end)
@@ -371,7 +444,7 @@ function Dropdown.new(win, section, cfg)
 	end
 
 	anchor.MouseButton1Click:Connect(function()
-		if el.locked or not el.alive then
+		if el.locked or not el.alive or el:ClickBlocked() then
 			return
 		end
 		if win._popover and win._popover.anchor == anchor then
@@ -394,19 +467,7 @@ function Dropdown.new(win, section, cfg)
 
 	function el:Set(value, silent)
 		if multi then
-			local map = {}
-			if type(value) == "table" then
-				for k, v in pairs(value) do
-					if type(k) == "number" then
-						if v ~= nil and v ~= false then
-							map[tostring(v)] = true
-						end
-					elseif v then
-						map[k] = true
-					end
-				end
-			end
-			selected = map
+			selected = OptionList.selectedMap(value, options, maxSelected)
 			self.value = selected
 		else
 			selected = value
@@ -416,6 +477,7 @@ function Dropdown.new(win, section, cfg)
 			self.value = selected
 		end
 		label.Text = summary()
+		updateLimitLabel()
 		if list then
 			rebuild(currentQuery)
 		end
@@ -423,16 +485,10 @@ function Dropdown.new(win, section, cfg)
 	end
 
 	function el:SetOptions(source)
-		options = normalize(source)
+		items, options = OptionList.normalize(source)
 		if multi then
-			local valid = {}
-			for _, opt in ipairs(options) do
-				if selected[opt.value] then
-					valid[opt.value] = true
-				end
-			end
-			selected = valid
-			self.value = valid
+			selected = OptionList.applyLimit(selected, options, maxSelected)
+			self.value = selected
 		else
 			if not findOption(selected) then
 				selected = options[1] and options[1].value or nil
@@ -440,6 +496,7 @@ function Dropdown.new(win, section, cfg)
 			end
 		end
 		label.Text = summary()
+		updateLimitLabel()
 		if list then
 			rebuild(currentQuery)
 		end
@@ -448,9 +505,41 @@ function Dropdown.new(win, section, cfg)
 	function el:GetOptions()
 		local copy = {}
 		for i, opt in ipairs(options) do
-			copy[i] = { label = opt.label, value = opt.value }
+			copy[i] = { label = opt.label, value = opt.value, disabled = opt.disabled, group = opt.group }
 		end
 		return copy
+	end
+
+	-- Group headers in source order, for callers that want to list them separately.
+	function el:GetGroups()
+		local groups = {}
+		local seen = {}
+		for _, entry in ipairs(items) do
+			if entry.kind == "header" and not seen[entry.label] then
+				seen[entry.label] = true
+				groups[#groups + 1] = entry.label
+			end
+		end
+		return groups
+	end
+
+	function el:GetMaxSelected()
+		return maxSelected
+	end
+
+	function el:SetMaxSelected(value)
+		maxSelected = sanitizeLimit(value)
+		if multi then
+			selected = OptionList.applyLimit(selected, options, maxSelected)
+			self.value = selected
+			label.Text = summary()
+			updateLimitLabel()
+			if list then
+				rebuild(currentQuery)
+			end
+			self:_commit(self.value, true)
+		end
+		return maxSelected
 	end
 
 	function el:Describe()
@@ -475,13 +564,13 @@ function Dropdown.new(win, section, cfg)
 
 	function el:Serialize()
 		if multi then
-			local list = {}
+			local listValues = {}
 			for _, opt in ipairs(options) do
 				if selected[opt.value] then
-					list[#list + 1] = opt.value
+					listValues[#listValues + 1] = opt.value
 				end
 			end
-			return { __type = "Dropdown", multi = true, value = list }
+			return { __type = "Dropdown", multi = true, value = listValues }
 		end
 		return { __type = "Dropdown", value = self.value }
 	end
@@ -499,18 +588,7 @@ function Dropdown.new(win, section, cfg)
 
 	-- ── initial value ────────────────────────────────────────────────────────
 	if multi then
-		selected = {}
-		if type(cfg.Default) == "table" then
-			for k, v in pairs(cfg.Default) do
-				if type(k) == "number" then
-					if v ~= nil and v ~= false then
-						selected[tostring(v)] = true
-					end
-				elseif v then
-					selected[k] = true
-				end
-			end
-		end
+		selected = OptionList.selectedMap(cfg.Default, options, maxSelected)
 		el.value = selected
 	else
 		selected = cfg.Default

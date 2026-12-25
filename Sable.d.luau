@@ -1,5 +1,5 @@
 --!strict
--- Sable v1.1.0 public API type definitions (Luau).
+-- Sable v1.2.0 public API type definitions (Luau).
 --
 -- Usage:
 --   local Sable = loadstring(game:HttpGet(url))() :: Sable
@@ -7,7 +7,7 @@
 --   local Sable: Sable = require(path.to.Sable)
 --   local win = Sable:Window({ Title = "My Hub" })
 --
--- Shapes mirror dist/Sable.lua for v1.1.0. All option tables are optional
+-- Shapes mirror dist/Sable.lua for v1.2.0. All option tables are optional
 -- unless noted; unknown keys are ignored at runtime.
 
 export type AccentName = "Signal" | "Mint" | "Iris" | "Rose" | "Ice" | "Mono" | string
@@ -47,6 +47,8 @@ export type ElementBase = {
 	Describe: (self: ElementBase) -> string,
 	Reset: (self: ElementBase, silent: boolean?, force: boolean?) -> boolean,
 	CaptureDefault: (self: ElementBase) -> (),
+	ClickBlocked: (self: ElementBase) -> boolean,
+	ShowContextMenu: (self: ElementBase, x: number?, y: number?) -> any,
 	Destroy: (self: ElementBase) -> (),
 }
 
@@ -63,15 +65,32 @@ export type DropdownOption = {
 	Label: string?,
 	Value: string?,
 	Disabled: boolean?,
+	Group: string?,
+	header: string?,
+	group: string?,
+	options: DropdownOptions?,
+	Options: DropdownOptions?,
 	label: string?,
 	value: string?,
 	disabled: boolean?,
 }
 
+export type DropdownOptions = { string | DropdownOption }
+
+export type DropdownValueItem = {
+	label: string,
+	value: string,
+	disabled: boolean,
+	group: string?,
+}
+
 export type DropdownElement = ElementBase & {
 	Open: (self: DropdownElement) -> (),
-	SetOptions: (self: DropdownElement, options: { string | DropdownOption }) -> (),
-	GetOptions: (self: DropdownElement) -> { { label: string, value: string } },
+	SetOptions: (self: DropdownElement, options: DropdownOptions) -> (),
+	GetOptions: (self: DropdownElement) -> { DropdownValueItem },
+	GetGroups: (self: DropdownElement) -> { string },
+	GetMaxSelected: (self: DropdownElement) -> number?,
+	SetMaxSelected: (self: DropdownElement, value: number?) -> number?,
 }
 
 export type InputElement = ElementBase & {
@@ -147,9 +166,11 @@ export type SliderConfig = BaseElementConfig & {
 }
 
 export type DropdownConfig = BaseElementConfig & {
-	Options: { string | DropdownOption },
+	Options: DropdownOptions,
 	Multi: boolean?,
 	Searchable: boolean?,
+	MaxSelected: number?,
+	Max: number?,
 }
 
 export type InputConfig = BaseElementConfig & {
@@ -273,6 +294,18 @@ export type NotifyOptions = {
 	Duration: number?,
 	Sticky: boolean?,
 	Actions: { NotifyAction }?,
+	History: boolean?, -- false keeps this toast out of the notification center history
+	[key: string]: any,
+}
+
+export type NotifyHistoryEntry = {
+	id: number,
+	kind: string,
+	title: string,
+	content: string?,
+	time: string,
+	read: boolean,
+	opts: NotifyOptions,
 }
 
 export type PaletteCommand = {
@@ -430,10 +463,19 @@ export type Window = {
 	Bind: (self: Window, combo: string, fn: (input: InputObject?) -> ()) -> BindHandle?,
 
 	Notify: (self: Window, opts: (NotifyOptions | string)) -> any,
+	OpenNotificationCenter: (self: Window) -> boolean,
+	ToggleNotificationCenter: (self: Window) -> boolean,
+	CloseNotificationCenter: (self: Window) -> (),
+	NotificationHistory: (self: Window) -> { NotifyHistoryEntry },
+	ClearNotificationHistory: (self: Window) -> number,
 	Dialog: (self: Window, opts: DialogOptions) -> any,
 	Confirm: (self: Window, opts: DialogOptions) -> any,
 	ShowPopover: (self: Window, anchor: GuiObject, width: number, height: number, onClose: (() -> ())?) -> Frame?,
+	ShowPopoverAt: (self: Window, x: number, y: number, width: number, height: number, onClose: (() -> ())?) -> Frame?,
 	ClosePopover: (self: Window) -> (),
+	ShowContextMenu: (self: Window, element: AnyElement, x: number?, y: number?) -> any,
+	CloseContextMenu: (self: Window) -> (),
+	ClickBlocked: (self: Window) -> boolean,
 
 	SetAccent: (self: Window, name: AccentName) -> boolean,
 	NextAccent: (self: Window) -> boolean,
@@ -471,6 +513,9 @@ export type SableModule = {
 	Util: UtilApi,
 	Theme: { [string]: any },
 	ErrorLog: { [string]: any },
+	OptionList: { [string]: any },
+	NotifyHistory: { [string]: any },
+	ContextMenu: { [string]: any },
 
 	Window: (self: SableModule, cfg: WindowConfig?) -> Window,
 	CreateWindow: (self: SableModule, cfg: WindowConfig?) -> Window,

@@ -98,7 +98,7 @@ function Toggle.new(win, section, cfg)
 	end
 
 	track.MouseButton1Click:Connect(function()
-		if el.locked or not el.alive then
+		if el.locked or not el.alive or el:ClickBlocked() then
 			return
 		end
 		el:Toggle()

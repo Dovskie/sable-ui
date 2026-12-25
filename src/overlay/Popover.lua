@@ -1,5 +1,6 @@
 -- Sable · overlay/Popover.lua
--- One popover at a time, anchored under a control, rendered in the top-level popover layer.
+-- One popover at a time, anchored under a control or placed at a screen point,
+-- rendered in the top-level popover layer.
 
 local Util = Sable.Util
 local Theme = Sable.Theme
@@ -7,7 +8,7 @@ local Creator = Sable.Creator
 
 local Popover = {}
 
-function Popover.show(win, anchor, width, height, onClose)
+local function present(win, width, height, anchor, placeX, placeY, onClose)
 	Popover.close(win)
 
 	local layer = win.layers and win.layers.popover
@@ -36,34 +37,49 @@ function Popover.show(win, anchor, width, height, onClose)
 		Parent = panel,
 	})
 
-	local ok, pos, size = pcall(function()
-		return anchor.AbsolutePosition, anchor.AbsoluteSize
-	end)
-	if not ok then
-		panel:Destroy()
-		layer.Visible = false
-		return nil
-	end
-
 	local camera = workspace.CurrentCamera
 	local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	local gap = 6 * s
-	local x = pos.X + size.X - rw
-	local y = pos.Y + size.Y + gap
-	if y + rh > viewport.Y - 8 then
-		y = pos.Y - rh - gap
+
+	if anchor then
+		local ok, pos, size = pcall(function()
+			return anchor.AbsolutePosition, anchor.AbsoluteSize
+		end)
+		if not ok then
+			panel:Destroy()
+			layer.Visible = false
+			return nil
+		end
+		local gap = 6 * s
+		local x = pos.X + size.X - rw
+		local y = pos.Y + size.Y + gap
+		if y + rh > viewport.Y - 8 then
+			y = pos.Y - rh - gap
+		end
+		if y < 8 then
+			y = 8
+		end
+		x = Util.clamp(x, 8, math.max(8, viewport.X - rw - 8))
+		panel.Position = UDim2.fromOffset(x, y)
+	else
+		local x = placeX or 0
+		local y = placeY or 0
+		-- Context menus open at the pointer and flip when near the viewport edge.
+		if x + rw > viewport.X - 8 then
+			x = x - rw
+		end
+		if y + rh > viewport.Y - 8 then
+			y = y - rh
+		end
+		x = Util.clamp(x, 8, math.max(8, viewport.X - rw - 8))
+		y = Util.clamp(y, 8, math.max(8, viewport.Y - rh - 8))
+		panel.Position = UDim2.fromOffset(math.floor(x + 0.5), math.floor(y + 0.5))
 	end
-	if y < 8 then
-		y = 8
-	end
-	x = Util.clamp(x, 8, math.max(8, viewport.X - rw - 8))
-	panel.Position = UDim2.fromOffset(x, y)
 
 	local state = { panel = panel, anchor = anchor, onClose = onClose }
 	win._popover = state
 
-	-- Keep the popover anchored to its row: close it when the active tab scrolls so it
-	-- never floats detached over other rows.
+	-- Keep anchored/context popovers from floating detached over other rows when the
+	-- active tab scrolls.
 	local tab = win.activeTab
 	if tab and tab.Scroll and tab.Scroll.GetPropertyChangedSignal then
 		local ok, conn = pcall(function()
@@ -78,6 +94,15 @@ function Popover.show(win, anchor, width, height, onClose)
 		end
 	end
 	return panel
+end
+
+function Popover.show(win, anchor, width, height, onClose)
+	return present(win, width, height, anchor, nil, nil, onClose)
+end
+
+-- Free-positioned popover at screen coordinates (used by the element context menu).
+function Popover.showAt(win, x, y, width, height, onClose)
+	return present(win, width, height, nil, x, y, onClose)
 end
 
 function Popover.close(win)

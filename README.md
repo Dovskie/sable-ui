@@ -39,8 +39,6 @@
   </tr>
 </table>
 
-> Rendered from the design mockup (`design/sable-mockup.html`) with `node design/make-shots.js` — regenerate the images any time the mockup changes.
-
 ## Quick start
 
 Host `dist/Sable.lua` (raw URL) and load it:

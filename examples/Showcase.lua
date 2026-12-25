@@ -397,9 +397,14 @@ share:Button({
 			win:Notify({ Kind = "error", Title = "Invalid share code", Content = tostring(err or "unreadable"), Duration = 3, Sticky = false })
 			return
 		end
+		local body = string.format("Profile “%s” · %d of %d elements match this window · %d will change", preview.name, preview.count, preview.total, preview.changed or 0)
+		local diffText = win:Configs().FormatChanges(preview.changes, 4)
+		if diffText ~= "" then
+			body = body .. "\n" .. diffText
+		end
 		win:Confirm({
 			Title = "Apply share code?",
-			Content = string.format("Profile “%s” · %d of %d elements match this window", preview.name, preview.count, preview.total),
+			Content = body,
 			ConfirmText = "Apply",
 			OnConfirm = function()
 				local ok, applied, skipped = win:Configs():Apply(code)

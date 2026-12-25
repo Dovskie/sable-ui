@@ -168,6 +168,7 @@ function Input.new(win, section, cfg)
 		default = ""
 	end
 	el:Set(tostring(default), true)
+	el:CaptureDefault()
 	return el
 end
 

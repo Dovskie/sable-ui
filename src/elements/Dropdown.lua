@@ -528,6 +528,7 @@ function Dropdown.new(win, section, cfg)
 	if cfg.Default ~= nil then
 		el:Set(cfg.Default, true)
 	end
+	el:CaptureDefault()
 
 	return el
 end

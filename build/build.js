@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 
 const MODULES = [
 	"core/Util",

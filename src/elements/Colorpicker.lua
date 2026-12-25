@@ -494,6 +494,7 @@ function Colorpicker.new(win, section, cfg)
 	end
 
 	el:Set(cfg.Default or Color3.fromHex("#FF8A3D"), true, cfg.Transparency or 0)
+	el:CaptureDefault()
 	return el
 end
 

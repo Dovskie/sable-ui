@@ -4,6 +4,46 @@ All notable changes to Sable are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-25
+
+Tier 2, Batch A: keybind conflicts, slider exact input and drag bubble, reset to
+defaults, config diff previews and teleport flushing.
+
+### Added
+
+- **Keybind conflict detection (F-11)** — when two live, unlocked keybinds share a
+  key, both keycaps show an amber `!` badge and a tooltip naming the other
+  element ("Also bound to Kill Aura"). Conflicts refresh when a key is captured,
+  an element is locked/unlocked, renamed or destroyed. Covers `Toggle.Keybind`
+  and standalone `Keybind` elements.
+- **Slider exact input (F-12)** — the slider value pill is now clickable/tappable;
+  it swaps to an inline `TextBox` where an exact number can be typed. Values are
+  clamped to `Min`/`Max` and rounded to `Step` (optional suffix accepted); Enter
+  or blur commits, Esc cancels, invalid text reverts.
+- **Slider drag value bubble (F-16)** — while dragging, a value bubble follows
+  the thumb in the tooltip layer, scaled with the window and clamped on-screen.
+- **Reset to defaults (F-20)** — `Element:Reset(silent, force)` restores any value
+  element to its construction-time default (captured via `Element:CaptureDefault`)
+  through the normal `Deserialize` path. New `win:ResetTab(target)` and
+  `win:ResetAll()`, plus **Reset tab** / **Reset all** buttons in the built-in
+  Configs section and palette commands with count preview and confirm dialogs.
+  Built-in appearance settings are preserved by Reset all.
+- **Config preview / diff (F-23)** — `Config:DiffFlags(flags)`,
+  `Config:DiffProfile(name)` and `Config.FormatChanges(items, limit)`; `cfg:Preview`
+  now includes `changed` and `changes` (label/from/to). Reload, profile switch
+  (with `{ Preview = true }`) and share-code import show how many values change
+  plus a short diff before applying; `win:PromptReloadProfile()` confirms reloads.
+- **Flush before teleport (F-25)** — pending dirty config and settings are saved
+  when `Players.LocalPlayer.OnTeleport` fires, cancelling the autosave debounce.
+
+### Changed
+
+- `Window:SwitchProfile(name, opts)` accepts `{ Preview = true }` to diff an
+  existing profile before switching; programmatic calls remain immediate.
+- `Util.deepEqual(a, b)` added for value diffing.
+- Mobile/touch: the slider value pill and inline editor use the larger touch
+  height, and reset/diff flows use the existing touch-friendly dialogs/buttons.
+
 ## [1.0.1] - 2026-12-24
 
 ### Fixed

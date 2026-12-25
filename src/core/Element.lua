@@ -188,6 +188,65 @@ function Element:OnLockChanged(fn)
 	self._onLockChanged = fn
 end
 
+-- ── defaults & reset (F-20) ──────────────────────────────────────────────────
+
+-- Remembers the value the element was constructed with so Reset() can return to it.
+-- Called once at the end of each value element's constructor.
+function Element:CaptureDefault()
+	if type(self.Serialize) ~= "function" then
+		return
+	end
+	local ok, data = pcall(self.Serialize, self)
+	if ok and type(data) == "table" then
+		self._default = Util.deepCopy(data)
+		self._hasDefault = true
+	end
+end
+
+-- Returns the element to its construction-time default, firing callbacks like a normal edit.
+-- Locked elements are skipped unless force is true (batch resets pass force so order cannot
+-- leave dependent rows behind).
+function Element:Reset(silent, force)
+	if not self.alive then
+		return false
+	end
+	if self.locked and not force then
+		return false
+	end
+	if not self._hasDefault or type(self._default) ~= "table" or type(self.Deserialize) ~= "function" then
+		return false
+	end
+	local data = Util.deepCopy(self._default)
+	if silent then
+		local win = self.win
+		local previous = win._loadingConfig
+		win._loadingConfig = true
+		local ok, err = pcall(self.Deserialize, self, data)
+		win._loadingConfig = previous
+		if not ok then
+			if Sable.ErrorLog then
+				Sable.ErrorLog:Push("reset:" .. tostring(self.flag or self.type), err)
+			end
+			return false
+		end
+		if self._handle and self.win and self.win.RefreshKeybindConflicts then
+			self.win:RefreshKeybindConflicts()
+		end
+		return true
+	end
+	local ok, err = pcall(self.Deserialize, self, data)
+	if not ok then
+		if Sable.ErrorLog then
+			Sable.ErrorLog:Push("reset:" .. tostring(self.flag or self.type), err)
+		end
+		return false
+	end
+	if self._handle and self.win and self.win.RefreshKeybindConflicts then
+		self.win:RefreshKeybindConflicts()
+	end
+	return true
+end
+
 function Element:Get()
 	return self.value
 end
@@ -195,6 +254,9 @@ end
 function Element:SetTitle(text)
 	self.cfg.Title = text
 	self.TitleLabel.Text = text or ""
+	if self._handle and self.win and self.win.RefreshKeybindConflicts then
+		self.win:RefreshKeybindConflicts()
+	end
 end
 
 function Element:SetDesc(text)
@@ -267,6 +329,9 @@ function Element:Evaluate()
 	end
 	if lockChanged then
 		self:ApplyInteractive()
+		if self._handle and self.win and self.win.RefreshKeybindConflicts then
+			self.win:RefreshKeybindConflicts()
+		end
 	end
 	return visibilityChanged
 end
@@ -370,6 +435,9 @@ function Element:Destroy()
 		return
 	end
 	self.alive = false
+	if self._handle and self.win and self.win.UnregisterKeyHandle then
+		self.win:UnregisterKeyHandle(self._handle)
+	end
 	self.changed:DisconnectAll()
 	for _, conn in ipairs(self._conns) do
 		pcall(function()

@@ -8,7 +8,7 @@ local ErrorLog = Sable.ErrorLog
 -- Keep the class table: `Sable.Window` below is replaced by the public constructor function.
 local Window = Sable.Window
 
-Sable.Version = "1.0.1"
+Sable.Version = "1.1.0"
 Sable.Windows = Sable.Windows or {}
 Sable.NotifyOnError = true
 Sable.Unloaded = false
@@ -79,6 +79,9 @@ function Sable.BuildBuiltinTab(win)
 	end
 	local tab = win:Tab({ Title = "Sable", Icon = "settings" })
 	win.builtinTab = tab
+	if win._lastUserTab == tab then
+		win._lastUserTab = nil
+	end
 
 	local function profileOptions()
 		local list = win.config:List()
@@ -182,7 +185,7 @@ function Sable.BuildBuiltinTab(win)
 		Flag = "__sable_profile",
 		Callback = function(value)
 			if value ~= win.config.active or not win.config:Exists(value) then
-				win:SwitchProfile(value)
+				win:SwitchProfile(value, { Preview = true })
 			end
 		end,
 	})
@@ -208,16 +211,11 @@ function Sable.BuildBuiltinTab(win)
 
 	configs:Button({
 		Title = "Reload",
-		Desc = "Re-apply the saved values of the active profile",
+		Desc = "Preview which values will change, then re-apply the saved profile",
 		ButtonText = "Reload",
 		Icon = "rotate-ccw",
 		Callback = function()
-			local ok, applied, err = win.config:Reload()
-			if ok then
-				notifyResult(true, win.config.active .. " · " .. tostring(applied or 0) .. " values applied", "Profile reloaded", "Reload failed")
-			else
-				notifyResult(false, err or "profile not found", "Profile reloaded", "Nothing to reload")
-			end
+			win:PromptReloadProfile()
 		end,
 	})
 
@@ -363,9 +361,20 @@ function Sable.BuildBuiltinTab(win)
 						win:Notify({ Kind = "error", Title = "Invalid share code", Content = tostring(err or "could not read code"), Duration = 3, Sticky = false })
 						return
 					end
+					local body = string.format("Profile \"%s\": %d of %d values match elements in this window; %d will change.", preview.name, preview.count, preview.total, preview.changed or 0)
+					local diffText = Sable.Config.FormatChanges(preview.changes, 5)
+					if diffText ~= "" then
+						body = body .. "\n" .. diffText
+					elseif (preview.count or 0) > 0 then
+						body = body .. "\nNo values differ from current settings."
+					end
+					if (preview.total or 0) > (preview.count or 0) then
+						body = body .. string.format("\n%d values have no matching element here.", preview.total - preview.count)
+					end
+					body = body .. string.format("\nApplying saves it as \"%s\".", preview.name)
 					win:Confirm({
 						Title = "Apply share code?",
-						Content = string.format("Profile \"%s\": %d of %d values match elements in this window. Applying saves it as \"%s\".", preview.name, preview.count, preview.total, preview.name),
+						Content = body,
 						Icon = "download",
 						ConfirmText = "Apply",
 						OnConfirm = function()
@@ -385,6 +394,27 @@ function Sable.BuildBuiltinTab(win)
 					})
 				end,
 			})
+		end,
+	})
+
+	configs:Button({
+		Title = "Reset tab",
+		Desc = "Return every element in the last tab you viewed to its default value",
+		ButtonText = "Reset tab",
+		Icon = "rotate-ccw",
+		Callback = function()
+			win:PromptResetTab()
+		end,
+	})
+
+	configs:Button({
+		Title = "Reset all",
+		Desc = "Return every user tab to the values the elements were created with",
+		ButtonText = "Reset all",
+		Style = "danger",
+		Icon = "rotate-ccw",
+		Callback = function()
+			win:PromptResetAll()
 		end,
 	})
 
@@ -506,6 +536,7 @@ function Sable.BuildBuiltinTab(win)
 		Content = {
 			"Ctrl+K — command palette (fuzzy search, Enter runs, ←/→ adjusts sliders)",
 			"Ctrl+S — save the active profile now",
+			"Click a slider value — type an exact number, Enter commits, Esc cancels",
 			"Ctrl+1…9 — switch tab",
 			"Esc — close the palette, dialog or popover",
 			"↑ ↓ / Tab / Shift+Tab — move through palette results",

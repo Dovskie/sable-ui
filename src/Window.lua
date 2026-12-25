@@ -165,6 +165,9 @@ function Window.new(cfg)
 	self.closed = false
 	self.capturing = nil
 	self.activeTab = nil
+	self._lastUserTab = nil
+	self._batching = false
+	self._teleportHooked = false
 	self._popover = nil
 	self._dialog = nil
 	self.hoveredSlider = nil
@@ -404,7 +407,7 @@ function Window.new(cfg)
 	-- ── header ───────────────────────────────────────────────────────────────
 	local titleText = tostring(cfg.Title or "Sable")
 	local subtitleText = cfg.Subtitle ~= nil and tostring(cfg.Subtitle) or ""
-	local versionText = tostring(cfg.Version or ("v" .. tostring(Sable.Version or "1.0.1")))
+	local versionText = tostring(cfg.Version or ("v" .. tostring(Sable.Version or "1.1.0")))
 	self.subtitleText = subtitleText
 
 	local header = Creator.New("Frame", {
@@ -1145,6 +1148,7 @@ function Window.new(cfg)
 
 	self:_RegisterBuiltins()
 	self:_StartSampler()
+	self:_HookTeleport()
 
 	-- scale pop on open
 	pcall(function()
@@ -1759,6 +1763,9 @@ function Window:SelectTab(target, silent)
 	end
 	local previous = self.activeTab
 	self.activeTab = tab
+	if tab ~= self.builtinTab then
+		self._lastUserTab = tab
+	end
 	if previous and previous.Scroll then
 		previous.Scroll.Visible = false
 	end
@@ -1963,10 +1970,12 @@ function Window:OnFlagsChanged(el)
 	if el and el.flag then
 		self:FireFlag(el.flag, el.value)
 	end
-	if self._ready and not self._loadingConfig and self.config then
+	if self._ready and not self._loadingConfig and not self._batching and self.config then
 		self.config:MarkDirty()
 	end
-	self:RefreshDeps()
+	if not self._batching then
+		self:RefreshDeps()
+	end
 end
 
 function Window:RefreshDeps()
@@ -2205,15 +2214,25 @@ function Window:_RegisterBuiltins()
 		Icon = "refresh-cw",
 		Keywords = { "restore", "load", "discard" },
 		Run = function()
-			if not self.config then
-				return
-			end
-			local ok, applied, err = self.config:Reload()
-			if ok then
-				self:Notify({ Kind = "info", Title = "Profile reloaded", Content = self.config.active .. " · " .. tostring(applied or 0) .. " values applied", Duration = 2.2, Sticky = false })
-			else
-				self:Notify({ Kind = "warn", Title = "Nothing to reload", Content = tostring(err or "profile not found"), Duration = 2.6, Sticky = false })
-			end
+			self:PromptReloadProfile()
+		end,
+	})
+	self:AddCommand({
+		Title = "Reset current tab",
+		Category = "Config",
+		Icon = "rotate-ccw",
+		Keywords = { "default", "factory", "clear", "restore" },
+		Run = function()
+			self:PromptResetTab()
+		end,
+	})
+	self:AddCommand({
+		Title = "Reset all to defaults",
+		Category = "Config",
+		Icon = "rotate-ccw",
+		Keywords = { "factory", "reset", "clear", "restore" },
+		Run = function()
+			self:PromptResetAll()
 		end,
 	})
 	self:AddCommand({
@@ -2421,9 +2440,32 @@ function Window:SaveNow()
 	return false
 end
 
-function Window:SwitchProfile(name)
+function Window:SwitchProfile(name, opts)
 	if not self.config then
 		return false
+	end
+	opts = opts or {}
+	if opts.Preview and self.config:Exists(name) and name ~= self.config.active then
+		local diff = self.config:DiffProfile(name)
+		if diff and diff.changed > 0 then
+			local body = string.format("%d of %d values will change when switching to \"%s\".\n%s", diff.changed, diff.matched, diff.name or tostring(name), Sable.Config.FormatChanges(diff.items, 5))
+			self:Confirm({
+				Title = "Switch profile?",
+				Content = body,
+				Icon = "refresh-cw",
+				ConfirmText = "Switch",
+				OnConfirm = function()
+					self:SwitchProfile(name)
+				end,
+				OnCancel = function()
+					-- Revert the built-in profile dropdown label to the still-active profile.
+					if type(self.RefreshBuiltinConfigs) == "function" then
+						pcall(self.RefreshBuiltinConfigs)
+					end
+				end,
+			})
+			return true
+		end
 	end
 	local ok, applied, extra = self.config:SwitchTo(name)
 	if ok then
@@ -2465,6 +2507,325 @@ function Window:SwitchProfile(name)
 		Sticky = false,
 	})
 	return false
+end
+
+-- Shows a diff preview and reloads the active profile after confirmation (F-23).
+function Window:PromptReloadProfile()
+	if not self.config then
+		return false
+	end
+	local active = self.config.active
+	if not self.config:Exists(active) then
+		self:Notify({
+			Kind = "warn",
+			Title = "Nothing to reload",
+			Content = tostring(active) .. " has not been saved yet",
+			Duration = 2.6,
+			Sticky = false,
+		})
+		return false
+	end
+	local diff, err = self.config:DiffProfile(active)
+	if not diff then
+		self:Notify({
+			Kind = "warn",
+			Title = "Nothing to reload",
+			Content = tostring(err or "profile not found"),
+			Duration = 2.6,
+			Sticky = false,
+		})
+		return false
+	end
+	if diff.changed == 0 then
+		self:Notify({
+			Kind = "info",
+			Title = "Profile up to date",
+			Content = tostring(active) .. " already matches the current values",
+			Duration = 2.2,
+			Sticky = false,
+		})
+		return false
+	end
+	local body = string.format("%d of %d values will change in \"%s\":\n%s", diff.changed, diff.matched, tostring(diff.name or active), Sable.Config.FormatChanges(diff.items, 5))
+	self:Confirm({
+		Title = "Reload profile?",
+		Content = body,
+		Icon = "rotate-ccw",
+		ConfirmText = "Reload",
+		OnConfirm = function()
+			local ok, appliedOrErr = self.config:Reload()
+			if ok then
+				self:Notify({
+					Kind = "info",
+					Title = "Profile reloaded",
+					Content = self.config.active .. " · " .. tostring(appliedOrErr or 0) .. " values applied",
+					Duration = 2.2,
+					Sticky = false,
+				})
+			else
+				self:Notify({
+					Kind = "warn",
+					Title = "Nothing to reload",
+					Content = tostring(appliedOrErr or "profile not found"),
+					Duration = 2.6,
+					Sticky = false,
+				})
+			end
+		end,
+	})
+	return true
+end
+
+-- ── reset to defaults (F-20) ─────────────────────────────────────────────────
+
+function Window:_ResetElements(list)
+	local previousLoading = self._loadingConfig
+	local previousBatch = self._batching
+	self._batching = true
+	self._loadingConfig = true
+	local reset, changed, total = 0, 0, 0
+	for _, el in ipairs(list) do
+		if el and el.alive and el._hasDefault and type(el.Serialize) == "function" then
+			total = total + 1
+			local okSer, current = pcall(el.Serialize, el)
+			local differs = okSer and not Util.deepEqual(current, el._default)
+			if el:Reset(false, true) then
+				reset = reset + 1
+				if differs then
+					changed = changed + 1
+				end
+			end
+		end
+	end
+	self._batching = previousBatch
+	self._loadingConfig = previousLoading
+	if reset > 0 then
+		self:RefreshDeps()
+		if not previousLoading and not previousBatch and self._ready and self.config then
+			self.config:MarkDirty()
+		end
+	end
+	if self.RefreshKeybindConflicts then
+		self:RefreshKeybindConflicts()
+	end
+	return changed, reset, total
+end
+
+function Window:_ResolveTab(target)
+	if type(target) == "number" then
+		return self.tabs[target]
+	end
+	if type(target) == "table" and target.elements ~= nil then
+		return target
+	end
+	if type(target) == "string" then
+		local lower = string.lower(target)
+		for _, t in ipairs(self.tabs) do
+			if string.lower(t.title) == lower then
+				return t
+			end
+		end
+	end
+	return nil
+end
+
+-- Resets every element with a construction-time default in one tab.
+-- target = tab table, tab index, or tab title. Returns changed, reset, total.
+function Window:ResetTab(target)
+	local tab = self:_ResolveTab(target)
+	if not tab then
+		return 0, 0, 0
+	end
+	return self:_ResetElements(tab.elements)
+end
+
+-- Resets all user tabs to their defaults. The built-in "Sable" tab is skipped so
+-- appearance settings (accent, skin, scale, toggle key) stay as configured.
+function Window:ResetAll()
+	local list = {}
+	for _, tab in ipairs(self.tabs) do
+		if tab ~= self.builtinTab then
+			for _, el in ipairs(tab.elements) do
+				list[#list + 1] = el
+			end
+		end
+	end
+	return self:_ResetElements(list)
+end
+
+function Window:_ResetStats(elements)
+	local pending, total = 0, 0
+	for _, el in ipairs(elements) do
+		if el and el.alive and el._hasDefault and type(el.Serialize) == "function" then
+			total = total + 1
+			local okSer, current = pcall(el.Serialize, el)
+			if okSer and not Util.deepEqual(current, el._default) then
+				pending = pending + 1
+			end
+		end
+	end
+	return pending, total
+end
+
+function Window:_TargetResetTab()
+	local tab = self._lastUserTab
+	if tab and tab ~= self.builtinTab and tab.Scroll and tab.Scroll.Parent then
+		return tab
+	end
+	for _, t in ipairs(self.tabs) do
+		if t ~= self.builtinTab then
+			return t
+		end
+	end
+	return nil
+end
+
+-- Confirm dialog for resetting the last viewed user tab (F-20).
+function Window:PromptResetTab(target)
+	local tab = self:_ResolveTab(target) or self:_TargetResetTab()
+	if not tab or tab == self.builtinTab then
+		self:Notify({
+			Kind = "info",
+			Title = "Nothing to reset",
+			Content = "No user tab is available",
+			Duration = 2,
+			Sticky = false,
+		})
+		return false
+	end
+	local pending, total = self:_ResetStats(tab.elements)
+	if pending == 0 then
+		self:Notify({
+			Kind = "info",
+			Title = "Already at defaults",
+			Content = tostring(tab.title) .. " has no changed values",
+			Duration = 2.2,
+			Sticky = false,
+		})
+		return false
+	end
+	self:Confirm({
+		Title = "Reset " .. tostring(tab.title) .. "?",
+		Content = string.format("%d of %d values in this tab differ from their defaults. Resetting restores the values the elements were created with.", pending, total),
+		Danger = true,
+		Icon = "rotate-ccw",
+		ConfirmText = "Reset",
+		OnConfirm = function()
+			local changed = self:ResetTab(tab)
+			self:Notify({
+				Kind = "success",
+				Title = "Tab reset",
+				Content = string.format("%s · %d values restored", tostring(tab.title), tonumber(changed) or 0),
+				Duration = 2.2,
+				Sticky = false,
+			})
+		end,
+	})
+	return true
+end
+
+-- Confirm dialog for resetting every user tab to defaults (F-20).
+function Window:PromptResetAll()
+	local elements = {}
+	for _, tab in ipairs(self.tabs) do
+		if tab ~= self.builtinTab then
+			for _, el in ipairs(tab.elements) do
+				elements[#elements + 1] = el
+			end
+		end
+	end
+	local pending, total = self:_ResetStats(elements)
+	if total == 0 then
+		self:Notify({
+			Kind = "info",
+			Title = "Nothing to reset",
+			Content = "No defaultable elements found",
+			Duration = 2.2,
+			Sticky = false,
+		})
+		return false
+	end
+	if pending == 0 then
+		self:Notify({
+			Kind = "info",
+			Title = "Already at defaults",
+			Content = "Every tab matches its default values",
+			Duration = 2.2,
+			Sticky = false,
+		})
+		return false
+	end
+	self:Confirm({
+		Title = "Reset all to defaults?",
+		Content = string.format("%d of %d values across every tab differ from their defaults. Built-in appearance settings are kept.", pending, total),
+		Danger = true,
+		Icon = "rotate-ccw",
+		ConfirmText = "Reset all",
+		OnConfirm = function()
+			local changed = self:ResetAll()
+			self:Notify({
+				Kind = "success",
+				Title = "Reset complete",
+				Content = tostring(tonumber(changed) or 0) .. " values restored to defaults",
+				Duration = 2.4,
+				Sticky = false,
+			})
+		end,
+	})
+	return true
+end
+
+-- ── teleport flush (F-25) ────────────────────────────────────────────────────
+
+function Window:_FlushBeforeTeleport()
+	if not self._alive then
+		return
+	end
+	if self.config and self.config.ready then
+		pcall(function()
+			if self.config.dirty then
+				self.config:Save(self.config.active, { silent = true })
+			else
+				self.config.autosaveToken = self.config.autosaveToken + 1
+			end
+		end)
+	end
+	if self.settings then
+		pcall(function()
+			self.settings:Save()
+		end)
+	end
+end
+
+function Window:_HookTeleport()
+	local function attach(player)
+		if self._teleportHooked or not player or not self._alive then
+			return
+		end
+		self._teleportHooked = true
+		local ok, conn = pcall(function()
+			return player.OnTeleport:Connect(function()
+				self:_FlushBeforeTeleport()
+			end)
+		end)
+		if ok and conn then
+			self:Track(conn)
+		end
+	end
+	local ok, lp = pcall(function()
+		return Players.LocalPlayer
+	end)
+	if ok and lp then
+		attach(lp)
+		return
+	end
+	pcall(function()
+		self:Track(Players.PlayerAdded:Connect(function(player)
+			if not self._teleportHooked and Players.LocalPlayer == player then
+				attach(player)
+			end
+		end))
+	end)
 end
 
 -- ── theme / appearance ───────────────────────────────────────────────────────
@@ -2658,6 +3019,85 @@ end
 function Window:RegisterKeyHandle(handle)
 	if handle then
 		self.keyHandles[#self.keyHandles + 1] = handle
+		if self._alive then
+			self:RefreshKeybindConflicts()
+		end
+	end
+end
+
+function Window:UnregisterKeyHandle(handle)
+	if not handle then
+		return
+	end
+	for i = #self.keyHandles, 1, -1 do
+		if self.keyHandles[i] == handle then
+			table.remove(self.keyHandles, i)
+		end
+	end
+	handle.conflicts = nil
+	if self._alive then
+		self:RefreshKeybindConflicts()
+	end
+end
+
+-- Recomputes which live, unlocked keybinds share a key (F-11). Each conflicting handle
+-- gets handle.conflicts = { "Other element title", ... } and a warning badge/tooltip.
+function Window:RefreshKeybindConflicts()
+	local byKey = {}
+	for _, handle in ipairs(self.keyHandles) do
+		local owner = handle and handle.el
+		if handle and owner and owner.alive and not owner.locked and handle.key and handle.key ~= "None" then
+			local list = byKey[handle.key]
+			if not list then
+				list = {}
+				byKey[handle.key] = list
+			end
+			list[#list + 1] = handle
+		end
+	end
+
+	local changed = false
+	for _, handle in ipairs(self.keyHandles) do
+		local owner = handle and handle.el
+		local list = handle.key and byKey[handle.key]
+		local conflicts = nil
+		if list and #list > 1 and owner and owner.alive and not owner.locked then
+			conflicts = {}
+			for _, other in ipairs(list) do
+				if other ~= handle then
+					local title = other.el and other.el.TitleLabel and other.el.TitleLabel.Text
+					if type(title) ~= "string" or title == "" then
+						title = "Untitled"
+					end
+					conflicts[#conflicts + 1] = title
+				end
+			end
+		end
+		local prev = handle.conflicts
+		local same = false
+		if prev == nil and conflicts == nil then
+			same = true
+		elseif prev and conflicts and #prev == #conflicts then
+			same = true
+			for i = 1, #prev do
+				if prev[i] ~= conflicts[i] then
+					same = false
+					break
+				end
+			end
+		end
+		if not same then
+			handle.conflicts = conflicts
+			changed = true
+		end
+	end
+
+	if changed then
+		for _, handle in ipairs(self.keyHandles) do
+			if handle.render then
+				handle.render()
+			end
+		end
 	end
 end
 

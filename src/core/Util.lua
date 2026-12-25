@@ -176,6 +176,26 @@ function Util.deepCopy(t)
 	return out
 end
 
+function Util.deepEqual(a, b)
+	if a == b then
+		return true
+	end
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+	for k, v in pairs(a) do
+		if not Util.deepEqual(v, b[k]) then
+			return false
+		end
+	end
+	for k in pairs(b) do
+		if a[k] == nil then
+			return false
+		end
+	end
+	return true
+end
+
 function Util.tween(inst, time, props, style)
 	local TweenService = Util.svc("TweenService")
 	local info = TweenInfo.new(time or 0.14, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out)

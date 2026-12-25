@@ -36,16 +36,39 @@ function Keybind.makeKeycap(parent, layoutOrder, win)
 		MaxSize = Vector2.new(160, h),
 		Parent = btn,
 	})
+
+	-- Conflict badge (F-11): little amber "!" pinned to the top-right corner.
+	local badge = Creator.New("TextLabel", {
+		Name = "Conflict",
+		Text = "!",
+		Visible = false,
+		Size = UDim2.fromOffset(touch and 14 or 12, touch and 14 or 12),
+		Position = UDim2.new(1, 2, 0, -2),
+		AnchorPoint = Vector2.new(1, 0),
+		Font = Enum.Font.GothamBold,
+		TextSize = touch and 10 or 8,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+		Theme = { BackgroundColor3 = "warn", TextColor3 = "onAccent" },
+		Parent = btn,
+	})
+	Creator.pill(badge)
 	return btn
 end
 
 local function renderKeycap(handle)
 	local btn = handle.button
+	local badge = handle.badge
 	local capturing = handle.win.capturing == handle
 	local stroke = btn:FindFirstChildOfClass("UIStroke")
 	if capturing then
 		btn.Text = "…"
 		btn.TextColor3 = Theme.Token("accent")
+		if badge then
+			badge.Visible = false
+		end
 		if stroke then
 			stroke.Color = Theme.Token("accent")
 			stroke.Transparency = 0
@@ -55,6 +78,17 @@ local function renderKeycap(handle)
 		Theme:Apply(btn)
 		if stroke then
 			Theme:Apply(stroke)
+		end
+		local conflict = handle.conflicts ~= nil and #handle.conflicts > 0
+		if badge then
+			badge.Visible = conflict
+		end
+		if conflict then
+			btn.TextColor3 = Theme.Token("warn")
+			if stroke then
+				stroke.Color = Theme.Token("warn")
+				stroke.Transparency = 0.1
+			end
 		end
 	end
 end
@@ -68,6 +102,7 @@ function Keybind.attach(win, el, initialKey, opts)
 		win = win,
 		el = el,
 		button = btn,
+		badge = btn:FindFirstChild("Conflict"),
 		key = initialKey or "None",
 		mode = opts.mode or "Toggle",
 		state = false,
@@ -79,10 +114,13 @@ function Keybind.attach(win, el, initialKey, opts)
 	end
 	handle.setKey = function(name)
 		handle.key = name or "None"
-		handle.render()
 		if handle.onKeyChanged then
 			handle.onKeyChanged(handle.key)
 		end
+		if win.RefreshKeybindConflicts then
+			win:RefreshKeybindConflicts()
+		end
+		handle.render()
 	end
 	handle.activate = function(state)
 		handle.state = state and true or false
@@ -104,7 +142,16 @@ function Keybind.attach(win, el, initialKey, opts)
 	end)
 
 	if win.tooltip then
-		win.tooltip:Attach(btn, "Click to rebind · ESC cancels · Backspace clears")
+		win.tooltip:Attach(btn, function()
+			if win.capturing == handle then
+				return "Press a key · ESC cancels · Backspace clears"
+			end
+			local conflicts = handle.conflicts
+			if conflicts and #conflicts > 0 then
+				return "Also bound to " .. table.concat(conflicts, ", ") .. " · Click to rebind"
+			end
+			return "Click to rebind · ESC cancels · Backspace clears"
+		end)
 	end
 
 	win:RegisterKeyHandle(handle)
@@ -154,6 +201,9 @@ function Keybind.new(win, section, cfg)
 		key = tostring(key or "None")
 		handle.key = key
 		handle.state = false
+		if win.RefreshKeybindConflicts then
+			win:RefreshKeybindConflicts()
+		end
 		handle.render()
 		self:_commit(key, silent)
 	end
@@ -200,6 +250,7 @@ function Keybind.new(win, section, cfg)
 	end
 
 	el:Set(cfg.Default or "None", true)
+	el:CaptureDefault()
 	return el
 end
 

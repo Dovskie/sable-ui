@@ -1,5 +1,5 @@
 --!strict
--- Sable v1.0.1 public API type definitions (Luau).
+-- Sable v1.1.0 public API type definitions (Luau).
 --
 -- Usage:
 --   local Sable = loadstring(game:HttpGet(url))() :: Sable
@@ -7,7 +7,7 @@
 --   local Sable: Sable = require(path.to.Sable)
 --   local win = Sable:Window({ Title = "My Hub" })
 --
--- Shapes mirror dist/Sable.lua for v1.0.1. All option tables are optional
+-- Shapes mirror dist/Sable.lua for v1.1.0. All option tables are optional
 -- unless noted; unknown keys are ignored at runtime.
 
 export type AccentName = "Signal" | "Mint" | "Iris" | "Rose" | "Ice" | "Mono" | string
@@ -45,6 +45,8 @@ export type ElementBase = {
 	OnChanged: (self: ElementBase, fn: (value: any) -> ()) -> Connection,
 	OnLockChanged: (self: ElementBase, fn: (locked: boolean) -> ()) -> (),
 	Describe: (self: ElementBase) -> string,
+	Reset: (self: ElementBase, silent: boolean?, force: boolean?) -> boolean,
+	CaptureDefault: (self: ElementBase) -> (),
 	Destroy: (self: ElementBase) -> (),
 }
 
@@ -301,10 +303,30 @@ export type ApplyOptions = {
 	Name: string?,
 }
 
+export type ChangeItem = {
+	flag: string,
+	label: string,
+	tab: string?,
+	section: string?,
+	from: string,
+	to: string,
+}
+
+export type ConfigDiff = {
+	changed: number,
+	matched: number,
+	unmapped: number,
+	total: number?,
+	name: string?,
+	items: { ChangeItem },
+}
+
 export type SharePreview = {
 	name: string,
 	count: number,
 	total: number,
+	changed: number,
+	changes: { ChangeItem },
 	payload: { [string]: any },
 }
 
@@ -328,6 +350,10 @@ export type ConfigManager = {
 	MarkDirty: (self: ConfigManager) -> (),
 	Snapshot: (self: ConfigManager) -> (Flags, number),
 	CountMatches: (self: ConfigManager, flags: Flags) -> number,
+	DiffFlags: (self: ConfigManager, flags: Flags) -> ConfigDiff,
+	DiffProfile: (self: ConfigManager, name: string?) -> (ConfigDiff?, string?),
+	-- Dot call: win.config.FormatChanges(items, limit) or Sable.Config.FormatChanges(items, limit)
+	FormatChanges: (items: { ChangeItem }, limit: number?) -> string,
 	Export: (self: ConfigManager, name: string?) -> (string?, string?),
 	Preview: (self: ConfigManager, code: string) -> (SharePreview?, string?),
 	Apply: (self: ConfigManager, code: string, opts: ApplyOptions?) -> (boolean, number | string, number?),
@@ -388,8 +414,14 @@ export type Window = {
 	JumpToElement: (self: Window, element: AnyElement, highlight: boolean?) -> boolean,
 
 	SaveNow: (self: Window) -> boolean,
-	SwitchProfile: (self: Window, name: string) -> boolean,
+	SwitchProfile: (self: Window, name: string, opts: { Preview: boolean? }?) -> boolean,
+	PromptReloadProfile: (self: Window) -> boolean,
 	Configs: (self: Window) -> ConfigManager,
+	ResetTab: (self: Window, target: (Tab | number | string)) -> (number, number, number),
+	ResetAll: (self: Window) -> (number, number, number),
+	PromptResetTab: (self: Window, target: (Tab | number | string)?) -> boolean,
+	PromptResetAll: (self: Window) -> boolean,
+	RefreshKeybindConflicts: (self: Window) -> (),
 
 	OpenPalette: (self: Window) -> (),
 	ClosePalette: (self: Window) -> (),

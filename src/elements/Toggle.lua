@@ -130,12 +130,16 @@ function Toggle.new(win, section, cfg)
 		end
 		if data.key and self._handle then
 			self._handle.key = data.key
+			if win.RefreshKeybindConflicts then
+				win:RefreshKeybindConflicts()
+			end
 			self._handle.render()
 		end
 		self:Set(data.value == true)
 	end
 
 	el:Set(cfg.Default == true, true)
+	el:CaptureDefault()
 	return el
 end
 

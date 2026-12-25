@@ -184,6 +184,11 @@ do
 end
 check("fmtNum int", Util.fmtNum(28) == "28", Util.fmtNum(28))
 check("fmtNum float", Util.fmtNum(1.5) == "1.5", Util.fmtNum(1.5))
+check("deepEqual same", Util.deepEqual({ a = 1, b = { 2, 3 } }, { a = 1, b = { 2, 3 } }) == true)
+check("deepEqual diff value", Util.deepEqual({ a = 1 }, { a = 2 }) == false)
+check("deepEqual extra key", Util.deepEqual({ a = 1 }, { a = 1, b = 2 }) == false)
+check("deepEqual type mismatch", Util.deepEqual({ a = 1 }, { a = "1" }) == false)
+check("deepEqual nested diff", Util.deepEqual({ a = { b = true } }, { a = { b = false } }) == false)
 
 -- ── Json ─────────────────────────────────────────────────────────────────────
 do
@@ -329,7 +334,45 @@ do
 	check("decode flags", payload and payload.flags.KillAura.value == true and payload.flags.Radius.value == 28)
 	local preview = cfg:Preview(code)
 	check("preview", preview ~= nil and preview.count == 2 and preview.total == 2, preview and (tostring(preview.count) .. "/" .. tostring(preview.total)))
+	check("preview unchanged", preview.changed == 0 and #preview.changes == 0, preview.changed)
 	check("preview bad", cfg:Preview("sable://") == nil)
+
+	-- diff compares by effect: legacy shapes and raw values match without reporting changes
+	local legacyDiff = cfg:DiffFlags({ KillAura = { value = true }, Radius = { value = 28 } })
+	check("diff legacy shapes unchanged", legacyDiff.changed == 0 and legacyDiff.matched == 2, tostring(legacyDiff.changed))
+	local rawDiff = cfg:DiffFlags({ KillAura = true, Radius = { __type = "Slider", value = 28 } })
+	check("diff raw value unchanged", rawDiff.changed == 0 and rawDiff.matched == 2, tostring(rawDiff.changed))
+	local wrongDiff = cfg:DiffFlags({ Radius = { __type = "Toggle", value = true } })
+	check("diff wrong type unmapped", wrongDiff.changed == 0 and wrongDiff.unmapped == 1 and wrongDiff.matched == 0, tostring(wrongDiff.unmapped))
+
+	-- diff vs current values
+	win.elements[1].value = false
+	win.elements[2].value = 50
+	local preview2 = cfg:Preview(code)
+	check("preview changed count", preview2.changed == 2 and #preview2.changes == 2, tostring(preview2.changed))
+	local c1 = preview2.changes[1]
+	check("preview change fields", c1 and c1.flag == "KillAura" and c1.from == "OFF" and c1.to == "ON", c1 and (tostring(c1.from) .. "->" .. tostring(c1.to)))
+	local diffProfile = cfg:DiffProfile("main")
+	check("diff profile", diffProfile ~= nil and diffProfile.changed == 2 and diffProfile.matched == 2 and diffProfile.name == "main", diffProfile and tostring(diffProfile.changed))
+	check("diff profile missing", cfg:DiffProfile("nope") == nil)
+	local changeText = Config.FormatChanges(preview2.changes, 5)
+	check("format changes", string.find(changeText, "KillAura", 1, true) ~= nil and string.find(changeText, "OFF → ON", 1, true) ~= nil, changeText)
+	local manyItems = {}
+	for i = 1, 8 do
+		manyItems[i] = { label = "Item" .. i, from = "a", to = "b" }
+	end
+	local limited = Config.FormatChanges(manyItems, 3)
+	check("format changes limit", string.find(limited, "… and 5 more", 1, true) ~= nil, limited)
+	check("format changes empty", Config.FormatChanges({}, 3) == "")
+
+	-- preview with unmatched + legacy shapes
+	local extraPayload = { v = Config.VERSION, n = "extra", f = { KillAura = false, Radius = { __type = "Slider", value = 28 }, Extra = { __type = "Toggle", value = true } } }
+	local extraCode = "sable://" .. Util.base64Encode(Json.encode(extraPayload))
+	local preview3 = cfg:Preview(extraCode)
+	check("preview extra total", preview3.total == 3 and preview3.count == 2 and preview3.changed == 1, tostring(preview3.total) .. "/" .. tostring(preview3.count) .. "/" .. tostring(preview3.changed))
+	-- restore current values for later checks
+	win.elements[1].value = true
+	win.elements[2].value = 28
 
 	-- apply on a fresh window
 	local win2 = makeWin()

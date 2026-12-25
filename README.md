@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Dovskie/sable-ui/actions/workflows/ci.yml)
 
-Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.0.1.
+Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairline-divided rows and a command palette as the primary navigation. v1.1.0.
 
 - Design spec: `design/README.md` · mockup: `design/sable-mockup.html`
 - Feature research / roadmap: `design/FEATURE-RESEARCH.md`
@@ -11,7 +11,7 @@ Graphite surfaces, one warm amber signal (`#FF8A3D` → `#FFB86B`), flat hairlin
 - Realistic hub example: `examples/Hub.lua` (players, combat, movement, visuals, profiles)
 - Stress scene: `examples/Stress.lua` (240 generated elements with live benchmark timings)
 - API type definitions: `Sable.d.luau`
-- Changelog: `CHANGELOG.md` (v1.0.1)
+- Changelog: `CHANGELOG.md` (v1.1.0)
 
 ## Quick start
 
@@ -75,7 +75,11 @@ Every element with a `Flag` is indexed by the command palette and auto-saved/loa
 | `win:RefreshDeps()` | Re-evaluate `DependsOn` / `Visible` / `Locked` rules |
 | `win:JumpToElement(el, highlight)` | Switch tab, scroll to the row, flash highlight |
 | `win:SaveNow()` | Save active profile immediately (Ctrl+S) |
-| `win:SwitchProfile(name)` | Save pending changes, load or create `name` |
+| `win:SwitchProfile(name, { Preview = true })` | Save pending changes, load or create `name`; with `Preview` an existing profile shows a diff dialog first |
+| `win:PromptReloadProfile()` | Diff the active profile against current values, confirm, then reload |
+| `win:ResetTab(tabOrName)` | Reset every defaultable element in one tab → `changed, reset, total` |
+| `win:ResetAll()` | Reset every user tab to defaults (built-in Sable tab kept) → `changed, reset, total` |
+| `win:PromptResetTab(target?)` / `:PromptResetAll()` | Confirmation dialogs for the reset actions |
 | `win:Configs()` | The `Config` manager (see below) |
 | `win:OpenPalette()` / `:ClosePalette()` / `:TogglePalette()` | Command palette (Ctrl+K) |
 | `win:Notify(opts)` | Push a toast (see below) |
@@ -93,7 +97,9 @@ Every element with a `Flag` is indexed by the command palette and auto-saved/loa
 - Mobile/touch: on touch-only devices (`UserInputService.TouchEnabled and not KeyboardEnabled`) header buttons, section headers, switches, sliders, inputs, swatches, buttons, keycaps, nav rows, pills and the resize handle are enlarged for fingers. The effective scale shrinks to fit small/rotated viewports while the saved user scale (`win.userScale`) is preserved; bounds re-clamp on viewport changes. Focusing a TextBox shifts the window above the soft keyboard and restores it on blur. Mobile and desktop share the per-game settings/config folder.
 - Quality of life: `Ctrl+K` also works while a TextBox is focused; dropdown and colorpicker popovers close when the active tab scrolls; command-palette search caches its entries per open; static rows are skipped during dependency refreshes.
 
-Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Esc` closes the topmost layer (dialog → palette → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
+Built-in shortcuts: `Ctrl+K` palette, `Ctrl+1..9` tabs (the built-in **Sable** tab is last), `Ctrl+S` save, `Esc` closes the topmost layer (dialog → palette → popover → tooltip), `Backspace`/`Delete` clears a keybind while capturing. Default palette actions: Save config, Reload active profile, Reset current tab, Reset all to defaults, Toggle skin, Next accent, Minimize window, Copy last error, Copy share code.
+
+Batch A interactions (v1.1.0): keybinds that share a key with another live, unlocked element show an amber `!` badge and a "Also bound to …" tooltip; click a slider's value pill to type an exact number (clamped and stepped, `Enter` commits, `Esc` cancels); dragging a slider shows a value bubble that follows the thumb; profile reload / switch and share-code import show how many values change (and a short `Label: old → new` diff) before applying; pending config is flushed before `Players.LocalPlayer.OnTeleport`; **Reset tab** / **Reset all** live in the built-in Configs section and palette.
 
 `Sable` entry points: `Sable.Version`, `Sable:AddIcon(name, assetId)`, `Sable:GetWindows()`, `Sable:Unload()`, `Sable.NotifyOnError`.
 
@@ -116,12 +122,12 @@ Common to every element:
 | `LockedTitle` | Tooltip text on the lock icon |
 | `Save`, `Ignore` | `Save = false` or `Ignore = true` excludes the element from configs |
 
-Methods on elements: `el:Get()`, `el:Set(value, silent)`, `el:SetVisible(bool)`, `el:SetLocked(bool, reason)`, `el:SetTitle(text)`, `el:SetDesc(text)`, `el:SetTooltip(text)`, `el:OnChanged(fn)`, `el:Destroy()`. `Paragraph` adds `SetContent(textOrLines)`.
+Methods on elements: `el:Get()`, `el:Set(value, silent)`, `el:Reset(silent, force)`, `el:CaptureDefault()`, `el:SetVisible(bool)`, `el:SetLocked(bool, reason)`, `el:SetTitle(text)`, `el:SetDesc(text)`, `el:SetTooltip(text)`, `el:OnChanged(fn)`, `el:Destroy()`. `Paragraph` adds `SetContent(textOrLines)`. Each value element stores its construction-time default (`CaptureDefault`), so `Reset()` restores it through the normal `Deserialize` path and fires callbacks like a manual edit; batch resets pass `force = true` to reset rows whose `Locked` predicate depends on another flag.
 
 | Element | Specific options |
 |---|---|
 | `Toggle` | `Keybind = "F5"` attaches a keycap that flips the toggle |
-| `Slider` | `Min`, `Max`, `Default`, `Step` (or `Rounding` decimals), `Suffix`; methods `Step(delta)`, `Describe()` |
+| `Slider` | `Min`, `Max`, `Default`, `Step` (or `Rounding` decimals), `Suffix`; methods `Step(delta)`, `Describe()`. Click the value pill to type an exact number; dragging shows a value bubble |
 | `Dropdown` | `Options` (strings or `{ Label, Value, Disabled }`), `Default`, `Multi`, `Searchable`; methods `SetOptions(source)`, `GetOptions()` |
 | `Input` | `Default`, `Placeholder`, `Numeric`, `Pattern`, `Finished` (commit on focus loss), `Width`; `Focus()` |
 | `Keybind` | `Default` key name, `Mode` (`"Toggle"`, `"Hold"`, `"Always"`), `OnState(state)`; `StartCapture()`, `SetMode(mode)`, `GetState()`, `Set({ key, mode })` |
@@ -139,7 +145,7 @@ Methods on elements: `el:Get()`, `el:Set(value, silent)`, `el:SetVisible(bool)`,
 | `Hold` | sets state `true` | sets state `false` |
 | `Always` | sets state `true` | stays `true` (only `Hold` clears on release) |
 
-Capture: click the keycap (or `StartCapture()`), press a key or mouse button; `Esc` cancels, `Backspace`/`Delete` clears to `None`. Combos use names like `F5`, `RightControl`, `MB1`.
+Capture: click the keycap (or `StartCapture()`), press a key or mouse button; `Esc` cancels, `Backspace`/`Delete` clears to `None`. Combos use names like `F5`, `RightControl`, `MB1`. Two live, unlocked elements bound to the same key both show an amber `!` badge and a tooltip naming the other element; the badge clears as soon as either binding changes, an element is locked/destroyed, or its title is updated.
 
 ## Overlays
 
@@ -188,7 +194,7 @@ Sable/
 
 - JSON schema v2: `{ __version, __meta = { name, savedAt, elements, place }, flags = { Flag = { __type, ... } } }`; v1 payloads migrate on read.
 - Only `Toggle`, `Slider`, `Dropdown`, `Input`, `Keybind`, `Colorpicker` are saved; `Button`/`Paragraph`/`Divider`/`Tag`, flags starting with `__`, and `Save = false` elements are skipped.
-- Live save: edits mark the status bar `○ Unsaved` and autosave 0.4 s later; `Ctrl+S` / `SaveNow()` saves immediately.
+- Live save: edits mark the status bar `○ Unsaved` and autosave 0.4 s later; `Ctrl+S` / `SaveNow()` saves immediately. Before a teleport (`Players.LocalPlayer.OnTeleport`) any pending config is flushed and settings are saved (F-25).
 - Shared storage is namespaced per game/place; profile names are sanitized (alphanumeric, `_`, `-`, max 28 chars).
 - No filesystem (some executors/Studio): storage falls back to an in-memory map for the session.
 - Share codes (F-03): `sable://<base64 of JSON { v, n, f }>`.
@@ -205,10 +211,14 @@ Sable/
 | `cfg:List()` | sorted profile names |
 | `cfg:Flush()`, `:MarkDirty()`, `:SetActive(name)`, `:SetAutosave(bool)` | housekeeping |
 | `cfg:Export(name?)` | `"sable://…"` or nil, err |
-| `cfg:Preview(code)` | `{ name, count, total, payload }` or nil, err |
+| `cfg:Preview(code)` | `{ name, count, total, changed, changes, payload }` or nil, err |
+| `cfg:DiffFlags(flags)` / `cfg:DiffProfile(name?)` | `{ changed, matched, unmapped, total?, name?, items = { { flag, label, tab, section, from, to }, … } }` |
+| `cfg.FormatChanges(items, limit?)` | short `• Label: old → new` lines for dialogs |
 | `cfg:Apply(code, { Save = bool, Name = str })` | `ok, applied, skipped, name \| false, err` |
 | `cfg:Snapshot()`, `cfg:CountMatches(flags)` | raw flag table + count |
-| `Config.Decode(code)`, `Config.dirFor(folder)` | static helpers |
+| `Config.Decode(code)`, `Config.dirFor(folder)`, `Config.FormatChanges(items, limit?)` | static helpers |
+
+Diff items compare the payload against the live window values (normalized, wrong-typed flags counted as unmapped), which powers the reload/switch/share-code preview dialogs (F-23).
 
 Invalid or wrong-typed payload values are skipped, never executed.
 
@@ -221,7 +231,7 @@ Invalid or wrong-typed payload values are skipped, never executed.
 Mounted as the last tab on every window (unless no window):
 
 - **Interface** — accent, skin, density, UI scale, acrylic, toggle key
-- **Configs** — active profile, quick-profile buttons, save, new (dialog), duplicate, rename, delete, export/copy share code, import share code, autoload toggle
+- **Configs** — active profile, quick-profile buttons, save, reload (diff preview), new (dialog), duplicate, rename, delete, export/copy share code, import share code (diff preview), reset tab, reset all, autoload and live-save toggles
 - **Errors** — recent callback errors with Copy
 - **About** — version, window count, unload button
 
@@ -245,7 +255,7 @@ Mounted as the last tab on every window (unless no window):
 - Acrylic: one `BlurEffect` (`Size = 16`) is created parented to `Lighting` and toggled; `win.acrylicSupported` reports whether creation succeeded.
 - Icons: Lucide-style glyphs as `rbxassetid://` ImageLabels (asset ids from the Footagesus/Icons pack). Add or override with `Sable:AddIcon("my-icon", "rbxassetid://123")`; unknown names fall back to a placeholder square. Icon set: `layout-dashboard, swords, sword, eye, terminal, zap, save, layers, palette, …` (full table in `src/core/Icons.lua`).
 
-## Feature checklist (v1.0 = Tier 0 + F-01…F-10)
+## Feature checklist (v1.1 = Tier 0 + F-01…F-10 + Batch A: F-11, F-12, F-16, F-20, F-23, F-25)
 
 | ID | Feature | Where |
 |---|---|---|
@@ -264,6 +274,12 @@ Mounted as the last tab on every window (unless no window):
 | F-10 | Live status bar: executor, game, FPS, ping, active config, save state | `src/Window.lua` sampler |
 | Mobile | Touch targets, fit-to-viewport scale, keyboard shift, rotation clamp, shared settings | `src/Window.lua`, `src/elements/*` |
 | QoL | Ctrl+K in TextBox, scroll closes popovers, multi-window cascade/raise, static-row refresh skip | `src/Window.lua`, `src/overlay/Popover.lua` |
+| F-11 | Keybind conflict badge (`!`) + "Also bound to …" tooltip; live refresh on key/title/lock/destroy | `Keybind.attach`, `Window:RefreshKeybindConflicts` |
+| F-12 | Slider exact input: click value pill, type number (clamped/stepped), Enter commits, Esc cancels | `src/elements/Slider.lua` |
+| F-16 | Slider drag value bubble follows the thumb in the tooltip layer | `src/elements/Slider.lua` |
+| F-20 | Reset tab / Reset all with count preview and confirm dialog; `Element:Reset()` API | `Element:Reset`, `Window:ResetTab/ResetAll/PromptReset*`, `src/Init.lua` |
+| F-23 | Config preview/diff before reload, profile switch and share-code import | `Config:DiffFlags/DiffProfile/FormatChanges/Preview`, `Window:PromptReloadProfile` |
+| F-25 | Flush pending config + settings on `Players.LocalPlayer.OnTeleport` | `Window:_HookTeleport/_FlushBeforeTeleport` |
 
 ## Project layout
 
@@ -303,7 +319,7 @@ The same steps run in GitHub Actions (`.github/workflows/ci.yml`) on every push 
 Validation performed during development:
 
 - `luaparse` (Lua 5.1 mode) parsed all 28 source modules, `dist/Sable.lua`, `examples/Showcase.lua`, `examples/Hub.lua` and `examples/Stress.lua` without errors (32/32 files).
-- Pure-Lua modules (`Util`, `Json`, `Config`) ran under `fengari` with Roblox API stubs: base64 round-trips (binary 0–255), fuzzy ranking, combo parsing/matching, JSON encode/decode (escapes, surrogate pairs, exponents, malformed input, depth guard), config save/load/flush, share-code export/decode/preview/apply, wrong-type skipping, legacy v1 migration and profile path sanitization — 116 assertions passing.
+- Pure-Lua modules (`Util`, `Json`, `Config`) ran under `fengari` with Roblox API stubs: base64 round-trips (binary 0–255), fuzzy ranking, combo parsing/matching, JSON encode/decode (escapes, surrogate pairs, exponents, malformed input, depth guard), config save/load/flush, share-code export/decode/preview/apply, wrong-type skipping, legacy v1 migration, profile path sanitization, deep equality, effect-based diffing of legacy payload shapes, diff counts/items, profile diffs and diff formatting — 133 assertions passing.
 
 Not verified: live rendering inside the Roblox client (Instance tree, fonts, image asset ids, `BlurEffect` availability) and touch-device interaction have not been exercised here; the unit smoke tests do not cover UI construction. Run `examples/Stress.lua` in an executor to see live timings for 240 elements on your device.
 
